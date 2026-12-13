@@ -1,0 +1,608 @@
+import { auth, db, googleProvider } from './firebase-config.js';
+import { signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+import { doc, getDoc, getDocFromCache, setDoc, collection, getDocs, query, orderBy, limit, updateDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+import { subjects, days, weeks, phases, rules, faqs, levels, badgesData } from './data.js';
+import { STORY, LORE, QUOTES, scene } from './story.js';
+
+const ADMIN = 'wukong227472@gmail.com';
+const VAPID = 'YOUR_PUBLIC_VAPID_KEY'; 
+const TABS = ['journey', 'chapters', 'stats', 'board', 'guide', 'about', 'privacy', 'terms'];
+const THEMES = ['dusk', 'light', 'cyber', 'nord', 'amoled'];
+
+// 🚀 DATE LOCK SYSTEM (15 DEC 2026 to 30 JAN 2027)
+const START_DATE = new Date('2026-12-15T00:00:00').getTime();
+const END_DATE = new Date('2027-01-30T23:59:59').getTime();
+
+function getActiveDay() {
+  const now = Date.now();
+  if (now < START_DATE) return 0; // Locked before Dec 15
+  if (now > END_DATE) return 45;  // Fully unlocked after Jan 30
+  return Math.floor((now - START_DATE) / (1000 * 60 * 60 * 24)) + 1;
+}
+const ACTIVE_DAY = getActiveDay();
+
+const REALMS = [
+  ['🏕️', 'Base Camp', 'Pack light and think big. Every legend starts at the foot of the mountain.'],
+  ['🌉', 'Ember Bridge', 'Algebra and chemistry hold the planks together. Cross it steadily.'],
+  ['🌲', 'Whisper Forest', 'Geometry, life and democracy echo between the trees.'],
+  ['💎', 'Prism Caves', 'Light bends here. Trigonometry shows you the way through.'],
+  ['❄️', 'Frost Ridge', 'The last chapters. Close the syllabus before the storm arrives.'],
+  ['⛈️', 'Storm Gate', 'Full papers and heavy practice. The mountain tests you here.'],
+  ['🏔️', 'Summit of 95', 'Nothing new now. Sharpen what you know and walk into the light.']
+];
+const CHEERS = ['Brilliant!', 'Locked in!', 'Nice one!', 'Unstoppable!', 'Clean work!', 'Boom!', 'You’re glowing!'];
+const TAPS = ['Hehe, that tickles!', 'I believe in you. Keep climbing.', 'Water break? Then back to the mountain.', 'You plus me plus 45 days. Unstoppable.', 'Every quest you clear makes me glow.'];
+
+const RELICS = [...badgesData,
+  ...REALMS.map((r, i) => ({ id: 'realm' + i, icon: r[0], name: r[1] + ' Keeper', desc: 'Clear every day in ' + r[1] })),
+  { id: 'scribe', icon: '📝', name: 'Scribe', desc: 'Write your first chapter note' },
+  { id: 'focus5', icon: '⏳', name: 'Deep Diver', desc: 'Finish 5 focus sessions' }];
+const relicOK = id => ({ first: chN() >= 1, math_master: subjects.Maths.every(c => P.chapters[c]), sci_master: subjects.Science.every(c => P.chapters[c]), streak_7: P.streak >= 7, streak_30: P.streak >= 30, finish_45: dn() === 45, scribe: Object.values(P.notes).some(Boolean), focus5: (P.focus || 0) >= 125 }[id] ?? (id.startsWith('realm') && realmDone(+id.slice(5))));
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const view = $('#view'), sheet = $('#sheet'), scrim = $('#scrim');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+const pick = a => a[Math.random() * a.length | 0];
+const wide = () => matchMedia('(min-width:960px)').matches;
+const allCh = Object.values(subjects).flat();
+const bar = (k, t) => `<div class="bar"><i style="width:${t ? Math.round(k / t * 100) : 0}%"></i></div>`;
+
+/* ---------- state ---------- */
+let user = null, tab = 'journey', sel = 0, canSave = false, timer;
+const fresh = () => ({ chapters: {}, days: {}, notes: {}, q: {}, streak: 0, lastActive: null, streakFreeze: 2, badges: [], intro: false, lantern: null, bonus: 0, focus: 0 });
+let P = fresh();
+
+const isDone = n => !!P.days['day' + n];
+const dn = () => days.filter(d => isDone(d.n)).length;
+// Front calculates next unlocked day based on game progression AND date lock
+const front = () => {
+  const gameNext = days.find(d => !isDone(d.n))?.n ?? 46;
+  return Math.min(gameNext, ACTIVE_DAY > 0 ? ACTIVE_DAY : 0); 
+};
+const unlocked = n => n <= ACTIVE_DAY; // Hard lock by date
+const chN = () => allCh.filter(c => P.chapters[c]).length;
+const lvl = c => Math.min(c / 10 | 0, 8);
+const realmOf = n => Math.max(0, weeks.findIndex(w => n >= w.from && n <= w.to));
+const realmDone = i => days.filter(d => d.n >= weeks[i].from && d.n <= weeks[i].to).every(d => isDone(d.n));
+const quests = d => [['a', 'Core quest', d.a], ['s', 'Social Science', d.s], ['e', 'English', d.e]].filter(x => x[2]);
+const qOn = (n, k) => isDone(n) && P.q[n + k] === undefined ? true : !!P.q[n + k];
+const xp = () => chN() * 10 + dn() * 25 + Object.values(P.q).filter(Boolean).length * 10 + (P.bonus || 0);
+const name = () => esc((user?.displayName || 'Explorer').split(' ')[0]);
+const snap = () => ({ L: lvl(chN()), d: dn(), d45: isDone(45), F: realmOf(Math.min(front(), 45)), R: weeks.map((_, i) => realmDone(i)) });
+const gap = () => P.lastActive ? Math.round((new Date(new Date().toDateString()) - new Date(P.lastActive)) / 864e5) : 99;
+const streakNow = () => P.streak && (gap() <= 1 || gap() - 1 <= P.streakFreeze) ? P.streak : 0;
+
+const hazy = () => !!P.lastActive && gap() >= 2;
+const raw = () => (user?.displayName || 'Explorer').split(' ')[0];
+
+/* ---------- joy: sound, haptics, confetti, floating XP ---------- */
+let AC;
+const tone = (f, t = 0, d = .14, v = .07) => {
+  if (store.get('snd') === '0') return;
+  try {
+    AC ||= new (window.AudioContext || window.webkitAudioContext)();
+    AC.state === 'suspended' && AC.resume();
+    const o = AC.createOscillator(), g = AC.createGain(), s = AC.currentTime + t;
+    o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(.0001, s); g.gain.exponentialRampToValueAtTime(v, s + .02); g.gain.exponentialRampToValueAtTime(.0001, s + d);
+    o.connect(g).connect(AC.destination); o.start(s); o.stop(s + d + .05);
+  } catch {}
+};
+const sfx = {
+  tap: () => tone(480, 0, .06, .04),
+  on: () => { tone(660, 0, .1); tone(990, .08, .16); },
+  off: () => tone(300, 0, .1, .05),
+  win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * .08, .28))
+};
+const vib = p => navigator.vibrate?.(p);
+const boom = big => window.confetti?.({ particleCount: big ? 200 : 80, spread: big ? 110 : 70, startVelocity: 38, origin: { y: .7 }, colors: ['#ffc971', '#5be3c1', '#ff8fb1', '#ffffff'], disableForReducedMotion: true, zIndex: 100 });
+function fx(el, txt) {
+  const r = el.getBoundingClientRect(), b = document.createElement('b');
+  b.className = 'xp'; b.textContent = txt; b.style.left = r.left + r.width / 2 + 'px'; b.style.top = r.top + 'px';
+  document.body.append(b); setTimeout(() => b.remove(), 1000);
+}
+function toast(m, undo) {
+  const t = document.createElement('div'); t.className = 'toast'; t.append(m);
+  if (undo) { const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = () => { t.remove(); undo(); }; t.append(b); }
+  $('#toasts').append(t);
+  setTimeout(() => { t.style.transition = 'opacity .3s,transform .3s'; t.style.opacity = 0; t.style.transform = 'translateY(-10px)'; setTimeout(() => t.remove(), 300); }, undo ? 5000 : 2800);
+}
+function typeIn(el, text) {
+  if (!el) return;
+  clearInterval(el._ty);
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) { el.textContent = text; return; }
+  el.textContent = ''; let i = 0;
+  el._ty = setInterval(() => { if (!el.isConnected || ++i > text.length) return clearInterval(el._ty); el.textContent = text.slice(0, i); }, 18);
+}
+function spark(el) {
+  const r = el.getBoundingClientRect();
+  for (let k = 0; k < 7; k++) {
+    const s = document.createElement('i'); s.className = 'spk'; s.textContent = pick(['✨', '⭐', '💛']);
+    s.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;--dx:${(Math.random() - .5) * 150}px;--dy:${-30 - Math.random() * 100}px`;
+    document.body.append(s); setTimeout(() => s.remove(), 800);
+  }
+}
+function fireworks(ms) {
+  const end = Date.now() + ms, o = { startVelocity: 32, spread: 360, ticks: 70, gravity: .9, zIndex: 100, colors: ['#ffc971', '#5be3c1', '#ff8fb1', '#ffffff', '#8ab4ff'], disableForReducedMotion: true };
+  const t = setInterval(() => {
+    const left = end - Date.now(); if (left <= 0) return clearInterval(t);
+    const n = 20 + 50 * left / ms;
+    window.confetti?.({ ...o, particleCount: n, origin: { x: .1 + Math.random() * .4, y: Math.random() * .45 } });
+    window.confetti?.({ ...o, particleCount: n, origin: { x: .5 + Math.random() * .4, y: Math.random() * .45 } });
+    tone(200 + Math.random() * 500, 0, .12, .05);
+  }, 240);
+}
+sfx.chime = () => tone(1175, 0, .25, .04);
+
+/* ---------- modal queue (story, level-ups, relics, notes) ---------- */
+const mq = []; let mOpen = false;
+const modal = o => { mq.push(o); if (!mOpen) nextM(); };
+function nextM() {
+  const o = mq.shift(), m = $('#modal');
+  if (!o) { m.hidden = true; mOpen = false; return; }
+  mOpen = true; m.hidden = false;
+  m.innerHTML = `<div class="mbox" role="dialog" aria-modal="true">${o.scene != null ? `<figure class="sc-wrap">${scene(o.scene, 'm')}</figure>` : `<div class="burst">${o.icon || ''}</div>`}<h2>${o.title}</h2><p class="muted" id="mt">${o.type ? '' : o.text || ''}</p>${o.html || ''}<div class="row"><button class="go" id="mok">${o.btn || 'Continue'}</button>${o.share ? '<button class="go wa" id="msh">Share on WhatsApp</button>' : ''}${o.cancel ? '<button class="ic" id="mno">Cancel</button>' : ''}</div></div>`;
+  if (o.type) typeIn($('#mt'), o.text);
+  o.init?.(); sfx.on();
+  $('#mok').onclick = () => { o.ok?.(); nextM(); };
+  if (o.share) $('#msh').onclick = wa;
+  if (o.cancel) $('#mno').onclick = nextM;
+}
+const intro = () => STORY.forEach(([icon, title, text, sc], k) => modal({ icon, scene: sc, title, text: text.replace('{n}', raw()), type: 1, btn: k < 2 ? 'Next' : 'Begin the ascent', ok: k === 2 ? () => { P.intro = true; save(); } : null }));
+
+/* ---------- streak ---------- */
+function touch() {
+  const today = new Date().toDateString();
+  if (P.lastActive === today) return;
+  const wasHazy = hazy();
+  const g = P.lastActive ? Math.round((new Date(today) - new Date(P.lastActive)) / 864e5) : 0, miss = g - 1;
+  if (!P.lastActive || !P.streak) P.streak = 1;
+  else if (g <= 1) P.streak++;
+  else if (miss <= P.streakFreeze) { P.streakFreeze -= miss; P.streak++; toast(`❄️ ${miss} freeze${miss > 1 ? 's' : ''} used. Streak saved!`); }
+  else { P.streak = 1; toast('Fresh start. Day one of a new streak.'); }
+  if (P.streak % 7 === 0) { P.streakFreeze = Math.min(3, P.streakFreeze + 1); toast('❄️ 7-day streak! Freeze earned.'); }
+  P.lastActive = today; if (wasHazy) toast('🌤️ The Haze lifts. Luma’s glow is back!');
+  if (P.streak > 1) toast(`🔥 ${P.streak}-day streak!`);
+}
+function hud() {
+  const L = lvl(chN());
+  $('#sn').textContent = streakNow(); $('#fz').textContent = P.streakFreeze;
+  $('#lv').textContent = 'L' + (L + 1); $('#lv').title = levels[L];
+  document.body.classList.toggle('hz', hazy());
+  document.documentElement.style.setProperty('--ls', (1 + dn() / 45 * .7).toFixed(2));
+}
+
+/* ---------- save ---------- */
+function save() {
+  if (!user || !canSave) return;
+  const u = user;
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    if (user !== u) return;
+    const c = chN(), d = dn();
+    setDoc(doc(db, 'users', u.uid), { progress: P, displayName: u.displayName, photoURL: u.photoURL, email: u.email, chaptersCompleted: c, daysCompleted: d }, { merge: true })
+      .catch(() => toast('Couldn’t save. Check your connection.'));
+    setDoc(doc(db, 'board', u.uid), { displayName: u.displayName, photoURL: u.photoURL, chaptersCompleted: c, daysCompleted: d }, { merge: true }).catch(() => {});
+  }, 500);
+}
+
+/* ---------- rewards ---------- */
+function after(prev) {
+  const cur = snap();
+  const i = cur.R.findIndex((x, k) => x && !prev.R[k]);
+  if (i >= 0 && i < 6) { boom(true); sfx.win(); modal({ scene: i, title: `${REALMS[i][1]} cleared`, text: LORE[i][1], type: 1, btn: 'Onward', share: 1 }); }
+  const L = lvl(chN());
+  if (L > prev.L) { boom(true); modal({ icon: '⭐', title: `Level ${L + 1}: ${levels[L]}`, text: `${chN()} chapters collected. Luma’s flame just got bigger.`, btn: 'Keep climbing', share: 1 }); }
+  RELICS.forEach(b => { if (!P.badges.includes(b.id) && relicOK(b.id)) { P.badges.push(b.id); modal({ icon: b.icon, title: `Relic found: ${b.name}`, text: b.desc, btn: 'Nice!' }); } });
+  if (cur.d45 && !prev.d45) { fireworks(5000); modal({ scene: 6, title: 'You reached the summit', text: LORE[6][1], type: 1, btn: 'Plant the flag', share: 1 }); }
+  else if (cur.F > prev.F) modal({ scene: cur.F, title: `Entering ${REALMS[cur.F][1]}`, text: LORE[cur.F][0], type: 1, btn: 'Step inside' });
+  save(); hud();
+  if (tab === 'journey') render(); else if (tab === 'chapters') setTimeout(() => tab === 'chapters' && render(), 450);
+}
+
+function tickQ(n, k, el) {
+  const qs = quests(days[n - 1]), was = isDone(n), prev = snap();
+  el ||= sel === n ? sheet.querySelector(`[data-q="${k}"]`) : null;
+  if (was) qs.forEach(([x]) => { if (P.q[n + x] === undefined) P.q[n + x] = true; });
+  const on = !qOn(n, k); P.q[n + k] = on;
+  const all = qs.every(([x]) => P.q[n + x]);
+  if (!was && all) P.days['day' + n] = true; 
+  if (el) { el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); }
+  if (on) {
+    if (el) fx(el, all && !was ? '+35 XP' : '+10 XP');
+    vib(12); touch();
+    if (all && !was) { boom(); sfx.win(); toast(`${pick(CHEERS)} Day ${n} cleared ✨`); } else sfx.on();
+  } else {
+    sfx.off(); toast(was ? 'Quest un-ticked. The day stays cleared (−10 XP).' : 'Quest un-ticked (−10 XP).', () => tickQ(n, k));
+  }
+  after(prev); status();
+}
+
+function tickC(c, el) {
+  el ||= [...document.querySelectorAll('[data-ch]')].find(x => x.dataset.ch === c);
+  const prev = snap(), on = !P.chapters[c]; P.chapters[c] = on;
+  if (el) { el.closest('.ch').classList.toggle('on', on); el.setAttribute('aria-pressed', on); }
+  if (on) { if (el) fx(el, '+10 XP'); sfx.on(); vib(15); touch(); toast(`${pick(CHEERS)} ${chN()}/80 chapters`); }
+  else { sfx.off(); toast('Chapter un-ticked (−10 XP).', () => tickC(c)); }
+  after(prev);
+}
+
+/* ---------- day sheet ---------- */
+const mark = () => document.querySelectorAll('.node').forEach(n => n.classList.toggle('sel', +n.dataset.sel === sel));
+function status() {
+  const el = $('#stat'); if (!el || !sel) return;
+  const qs = quests(days[sel - 1]), k = qs.filter(([x]) => qOn(sel, x)).length;
+  el.innerHTML = isDone(sel)
+    ? `✨ Day cleared! ${k < qs.length ? 'Re-tick a quest to win its XP back.' : 'Luma is glowing.'}${sel < 45 && unlocked(sel + 1) ? ` <button class="go" data-sel="${sel + 1}">Next: Day ${sel + 1}</button>` : ''}`
+    : `${k}/${qs.length} quests done. Clear them all for +25 bonus XP.`;
+}
+function openSheet(n, scroll) {
+  sel = n;
+  const d = days[n - 1], i = realmOf(n), r = REALMS[i];
+  sheet.innerHTML = `<div class="grab"></div><p class="muted">${r[0]} ${r[1]}</p><h2>Day ${n}</h2><p class="whisper">“${LORE[i][2 + (n - weeks[i].from) % 3]}” <small>Luma</small></p>
+    ${quests(d).map(([k, l, t]) => `<button class="q${qOn(n, k) ? ' on' : ''}" data-q="${k}" aria-pressed="${qOn(n, k)}"><i class="tick"></i><span><small>${l}</small>${esc(t)}</span></button>`).join('')}
+    <div class="goal"><small>Target for today</small><p>${esc(d.t)}</p></div><div id="stat"></div>
+    <button class="ic" data-focus>⏳ 25-minute focus</button><button class="ic" data-close>Close</button>`;
+  status(); mark();
+  sheet.classList.add('open'); scrim.classList.add('open'); document.body.classList.add('so'); sheet.scrollTop = 0;
+  if (scroll) $(`.node[data-sel="${n}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+function closeSheet() { sheet.classList.remove('open'); scrim.classList.remove('open'); document.body.classList.remove('so'); sel = 0; mark(); }
+
+/* ---------- views ---------- */
+function say() {
+  if (ACTIVE_DAY === 0) return "The mountain is sleeping. Return on December 15th, 2026 to light the first star.";
+  const f = front(), n = raw(), s = streakNow(), i = realmOf(Math.min(f, 45));
+  if (f > 45) return `You did it, ${n}. The Lantern is whole and the Haze is gone. I have never glowed this bright.`;
+  if (hazy()) return `The Haze crept in while you were away, ${n}. One quest pushes it back. Just one.`;
+  if (!dn() && !Object.values(P.q).some(Boolean)) return `Hi ${n}! Tap Day 1 and let’s relight the very first star together.`;
+  return [`Day ${f} is waiting, ${n}. ${REALMS[i][2]}`, s > 1 ? `${s} days in a row. My flame is dancing!` : `One quest at a time, ${n}. That’s how the Lantern gets relit.`, `${45 - dn()} stars still dark. Let’s light another.`][(new Date().getDate() + f) % 3];
+}
+
+function vJourney() {
+  const f = front(), c = chN(), L = lvl(c);
+  
+  // If date is before start date, show lock screen
+  if (ACTIVE_DAY === 0) {
+    const diff = Math.ceil((START_DATE - Date.now()) / (1000 * 60 * 60 * 24));
+    return `<div class="lock-screen" style="display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:60vh; text-align:center;">
+      <div style="font-size:6rem; margin-bottom:20px; animation: pulse 2s infinite;">🔒</div>
+      <h2 style="font-size:2.5rem; margin-bottom:10px;">The Mountain is locked.</h2>
+      <p class="muted" style="font-size:1.2rem; margin-bottom:20px;">The Sprint45 journey begins on <strong>December 15th, 2026</strong>.</p>
+      <div style="padding:12px 24px; border-radius:99px; border:1px dashed var(--acc); color:var(--acc); font-weight:800; font-size:1.2rem;">Starts in ${diff} days</div>
+    </div>`;
+  }
+
+  const map = weeks.map((w, i) => {
+    const ds = days.filter(d => d.n >= w.from && d.n <= w.to), H = ds.length * 84 + 8;
+    const pt = ds.map((d, k) => [+(50 + 27 * Math.sin(d.n * 1.05)).toFixed(1), 44 + k * 84]);
+    const segs = pt.slice(1).map((p, k) => { const q = pt[k], m = (q[1] + p[1]) / 2; return `<path class="seg${isDone(ds[k].n) ? ' on' : ''}" d="M${q[0]} ${q[1]}C${q[0]} ${m} ${p[0]} ${m} ${p[0]} ${p[1]}"/>`; }).join('');
+    const nodes = ds.map((d, k) => {
+      const n = d.n, fin = isDone(n), open = unlocked(n) || fin;
+      return `<button class="node${fin ? ' done' : ''}${n === f ? ' now' : ''}${open ? '' : ' lock'}${n === w.to ? ' boss' : ''}${n === sel ? ' sel' : ''}" style="left:${pt[k][0]}%;top:${pt[k][1]}px;--d:${k * 45}ms" data-sel="${n}" ${open ? '' : 'disabled'} aria-label="Day ${n}">${n === f ? '<i class="pin"></i>' : ''}${fin ? '✓' : open ? n : '🔒'}</button>`;
+    }).join('');
+    const k = ds.filter(d => isDone(d.n)).length, lk = !w.from > ACTIVE_DAY;
+    return `<section class="realm${realmDone(i) ? ' clear' : ''}${lk ? ' lk' : ''}"><header><figure class="sc-wrap">${scene(i, 'b')}${lk ? `<span class="lkb">🔒 Clear Day ${w.from - 1} to enter</span>` : ''}</figure><div class="rt"><span class="re">${REALMS[i][0]}</span><div><h3>${REALMS[i][1]}</h3><p>${REALMS[i][2]}</p></div><b>${k}/${ds.length}</b></div></header><div class="map" style="height:${H}px"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none">${segs}</svg>${nodes}</div></section>`;
+  }).join('');
+  return `<section class="hero"><div class="luma" id="luma" role="button" aria-label="Tap Luma"></div><p class="bubble"></p></section>
+  <section class="row3">
+    <div class="st"><small>Level ${L + 1}</small><b>${levels[L]}</b>${bar(L < 8 ? c % 10 : 1, L < 8 ? 10 : 1)}<small>${L < 8 ? `${10 - c % 10} to ${levels[L + 1]}` : 'Max level'}</small></div>
+    <div class="st"><small>Days cleared</small><b>${dn()}<small>/45</small></b>${bar(dn(), 45)}</div>
+    <div class="st"><small>Total XP</small><b>⭐ ${xp()}</b><small>${c}/80 chapters</small></div>
+  </section>
+  ${P.lantern !== new Date().toDateString() ? '<div class="center"><button class="chest" data-lantern>🏮 Claim today’s lantern</button></div>' : ''}
+  <div class="center"><button class="go" data-sel="${Math.min(f, 45)}" data-scroll>${f > 45 ? 'Revisit the summit' : dn() ? 'Continue Day ' + f : 'Start Day 1'}</button></div>${map}`;
+}
+
+function vChapters() {
+  return `<h2>Chapter vault</h2><p class="muted">${chN()} of 80 collected. Tick a chapter after its NCERT practice. Tap ✎ to jot notes.</p>` +
+    Object.entries(subjects).map(([s, list]) => {
+      const k = list.filter(x => P.chapters[x]).length;
+      return `<section class="sub"><header class="row"><h3>${s}</h3><b>${k}/${list.length}</b></header>${bar(k, list.length)}<div class="chs">${list.map(x => `<div class="ch${P.chapters[x] ? ' on' : ''}"><button class="chk" data-ch="${esc(x)}" aria-pressed="${!!P.chapters[x]}"><i class="tick"></i>${esc(x)}</button><button class="nb" data-note="${esc(x)}" aria-label="Notes for ${esc(x)}">${P.notes[x] ? '📝' : '✎'}</button></div>`).join('')}</div></section>`;
+    }).join('');
+}
+
+function vStats() {
+  const c = chN(), pct = Math.round(c / 80 * 100);
+  const subs = Object.entries(subjects).map(([s, l]) => { const k = l.filter(x => P.chapters[x]).length; return `<div class="srow"><span>${s}</span><b>${k}/${l.length}</b>${bar(k, l.length)}</div>`; }).join('');
+  const bd = RELICS.map(b => `<div class="bd${P.badges.includes(b.id) ? ' on' : ''}"><i>${b.icon}</i><b>${b.name}</b><small>${b.desc}</small></div>`).join('');
+  return `<h2>Your journey in numbers</h2>
+  <section class="hero2"><div class="ring" style="--p:${pct}"><b>${pct}%</b><small>of the syllabus</small></div>
+    <div class="facts"><p><span>🔥</span><b>${streakNow()}</b> day streak</p><p><span>❄️</span><b>${P.streakFreeze}</b> freezes</p><p><span>⭐</span><b>${xp()}</b> XP</p><p><span>📅</span><b>${dn()}/45</b> days</p><p><span>⏳</span><b>${P.focus || 0}</b> focus min</p><p><span>🏅</span><b>${P.badges.length}/${RELICS.length}</b> relics</p></div></section>
+  <div class="sub">${subs}</div><div class="share"><button class="go wa" data-wa>💬 Share on WhatsApp</button><button class="ic" data-card>🖼️ Share card</button></div><h2>Relics</h2><div class="badges">${bd}</div>`;
+}
+
+const vBoard = () => `<h2 class="center">Summit leaders</h2><p class="muted center">Ranked by chapters collected.</p><div class="podium" id="pod"><div class="luma"></div></div>`;
+async function loadBoard() {
+  const set = h => { const el = $('#pod'); if (el) el.innerHTML = h; };
+  try {
+    const s = await getDocs(query(collection(db, 'board'), orderBy('chaptersCompleted', 'desc'), limit(3)));
+    const top = s.docs.map(d => d.data()).filter(u => u.displayName);
+    set(top.length ? [1, 0, 2].filter(i => top[i]).map(i => { const u = top[i]; return `<div class="pod r${i + 1}">${i === 0 ? '<span class="crown">👑</span>' : ''}${u.photoURL ? `<img src="${esc(u.photoURL)}" referrerpolicy="no-referrer" alt="">` : '<div class="avl"></div>'}<b>${esc(u.displayName.split(' ')[0])}</b><small>${u.chaptersCompleted || 0} chapters</small><div class="blk">${i + 1}</div></div>`; }).join('') : '<p class="muted">No climbers yet. Finish a chapter and take the first spot.</p>');
+  } catch { set('<p class="muted">Couldn’t load the ranks. ' + (navigator.onLine ? 'Update your Firestore rules.' : 'Ranks need an internet connection.') + '</p>'); }
+}
+
+const vGuide = () => `<h2>The map of the mountain</h2><div class="phs">${phases.map(x => {
+  const t = x.to - x.from + 1, k = days.filter(d => d.n >= x.from && d.n <= x.to && isDone(d.n)).length;
+  return `<div class="st"><h3>${x.t}</h3><small>Days ${x.from} to ${x.to}</small><p>${x.d}</p>${bar(k, t)}<small>${k} of ${t} days cleared</small></div>`;
+}).join('')}</div>
+  <h2>Rules of the climb</h2><div class="stack">${rules.map(r => { const [t, d] = r.split('|'); return `<div class="st"><b>${t}</b><p class="muted">${d}</p></div>`; }).join('')}</div>
+  <h2>If the plan slips</h2><div class="stack">${faqs.map(([q, a]) => `<details class="st"><summary>${q}</summary><p class="muted">${a}</p></details>`).join('')}</div>`;
+
+// NAYA: Content Pages
+const vAbout = () => `<div class="doc-page fade-in">
+  <h2>About Sprint45</h2>
+  <p>Sprint45 is a premium, story-driven study planner designed specifically for CBSE Class 10 students. We believe that preparing for board exams shouldn't feel like a burden, but rather an epic journey.</p>
+  <h3>Our Mission</h3>
+  <p>To help students conquer the 80-chapter syllabus in exactly 45 days through structured daily quests, gamification (XP, Streaks, Realms), and active recall.</p>
+  <h3>Why Story-Driven?</h3>
+  <p>Traditional planners are boring. By turning your preparation into a climb up a mountain (with Luma, your spirit guide), we make discipline addictive. Every day you study, you push back "The Haze" and relight a star.</p>
+  <h3>Data Privacy</h3>
+  <p>Your data is yours. We don't sell it, and we don't share it. It is securely stored in Firebase and linked only to your Google account.</p>
+  <button class="ic back-btn" data-page="journey">← Back to Journey</button>
+</div>`;
+
+const vPrivacy = () => `<div class="doc-page fade-in">
+  <h2>Privacy Policy</h2>
+  <p>Last updated: December 2026</p>
+  <h3>1. Information We Collect</h3>
+  <p>When you log in with Google, we receive your basic profile info (Name, Email, Profile Picture). We also store your study progress (chapters completed, daily targets) in Firebase.</p>
+  <h3>2. How We Use It</h3>
+  <p>Your email is used solely for account identification. Your name and profile picture appear on the anonymous Leaderboard. Your study data is used to calculate your Level, XP, and Streak.</p>
+  <h3>3. What We Don't Do</h3>
+  <p>We <strong>do not</strong> sell your data to third parties. We <strong>do not</strong> show ads. We <strong>do not</strong> share your private notes with anyone.</p>
+  <h3>4. Data Deletion</h3>
+  <p>You can reset your progress at any time from the menu. If you wish to permanently delete your account, contact us at wukong227472@gmail.com.</p>
+  <button class="ic back-btn" data-page="journey">← Back to Journey</button>
+</div>`;
+
+const vTerms = () => `<div class="doc-page fade-in">
+  <h2>Terms & Conditions</h2>
+  <p>Last updated: December 2026</p>
+  <h3>1. Acceptance of Terms</h3>
+  <p>By using Sprint45, you agree to these terms. This platform is an educational tool designed to assist your self-study.</p>
+  <h3>2. Educational Disclaimer</h3>
+  <p>While Sprint45 provides a highly optimized plan to cover the syllabus, we do not guarantee specific marks in your board exams. Your success depends on your actual effort and understanding.</p>
+  <h3>3. Fair Usage</h3>
+  <p>You agree not to exploit bugs, use scripts to automate progress, or attempt to hack the leaderboard. The Admin reserves the right to ban any account violating these rules.</p>
+  <h3>4. Service Availability</h3>
+  <p>We strive to keep the platform online 24/7, but we are not liable for downtime due to Firebase issues or internet outages. Your progress saves offline and will sync when you reconnect.</p>
+  <button class="ic back-btn" data-page="journey">← Back to Journey</button>
+</div>`;
+
+const vAdmin = () => `<h2>Admin panel</h2><p class="muted">Ban or unban students.</p><div class="stack" id="al"><div class="luma"></div></div>`;
+async function loadAdmin() {
+  const el = $('#al'); if (!el) return;
+  try {
+    const s = await getDocs(collection(db, 'users'));
+    el.innerHTML = s.docs.map(d => ({ id: d.id, ...d.data() })).filter(u => u.displayName).map(u => `<div class="st row"><span><b>${esc(u.displayName)}</b><small style="display:block">${esc(u.email || '')} · ${u.chaptersCompleted || 0} chapters${u.banned ? ' · banned' : ''}</small></span><button class="ic" data-ban="${u.id}" data-b="${u.banned ? 1 : 0}">${u.banned ? 'Unban' : 'Ban'}</button></div>`).join('') || '<p class="muted">No users yet.</p>';
+  } catch { el.innerHTML = '<p class="muted">Couldn’t load users. Check your Firestore rules.</p>'; }
+}
+
+const V = { journey: vJourney, chapters: vChapters, stats: vStats, board: vBoard, guide: vGuide, about: vAbout, privacy: vPrivacy, terms: vTerms, admin: vAdmin };
+function render(anim) {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  view.classList.toggle('in', !!anim);
+  view.innerHTML = V[tab]();
+  if (tab === 'journey') { const b = $('.bubble'); if (b) anim ? typeIn(b, say()) : (b.textContent = say()); }
+  if (tab === 'board') loadBoard();
+  if (tab === 'admin') loadAdmin();
+  hud();
+}
+function go(t) {
+  tab = t; closeSheet();
+  document.body.classList.toggle('jy', t === 'journey');
+  render(true);
+  if (t === 'journey' && wide()) openSheet(Math.min(front(), 45));
+  scrollTo(0, 0);
+}
+
+/* ---------- notes, PDF, push ---------- */
+function note(c) {
+  modal({ icon: '📝', title: 'Notes', text: esc(c), btn: 'Save note', cancel: 1,
+    html: '<textarea id="nt" maxlength="2000" placeholder="Formulas, mistakes, key points…"></textarea>',
+    init: () => { $('#nt').value = P.notes[c] || ''; },
+    ok: () => { P.notes[c] = $('#nt').value; after(snap()); toast('Note saved. Future you says thanks.'); if (tab === 'chapters') render(); } });
+}
+
+async function pdf() {
+  toast('Preparing your report…');
+  if (!window.html2pdf) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'; s.onload = ok; s.onerror = no; document.head.append(s); }).catch(() => {});
+  if (!window.html2pdf) return toast('Couldn’t load the PDF tool. Try again.');
+  const L = lvl(chN()), el = document.createElement('div');
+  el.style.cssText = 'position:fixed;left:-9999px;top:0;width:700px;padding:32px;background:#fff;color:#111;font-family:sans-serif;line-height:1.7';
+  el.innerHTML = `<h1>Sprint45 Progress Report</h1><p>Generated on ${new Date().toLocaleDateString()}</p><h2>${esc(user.displayName)}</h2><p>${esc(user.email)}</p><p>Level ${L + 1}: ${levels[L]} · ${xp()} XP</p><p>Chapters: ${chN()} / 80 · Days: ${dn()} / 45 · Streak: ${streakNow()} days</p><ul>${Object.entries(subjects).map(([s, l]) => `<li><b>${s}</b>: ${l.filter(c => P.chapters[c]).length}/${l.length}</li>`).join('')}</ul>`;
+  document.body.append(el);
+  await html2pdf().from(el).set({ margin: 10, filename: 'Sprint45_Report.pdf', html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4' } }).save();
+  el.remove();
+}
+
+async function push(ask) {
+  try {
+    const m = await import('https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging.js');
+    if (!(await m.isSupported())) return ask && toast('Reminders aren’t supported on this browser.');
+    if (ask && (await Notification.requestPermission()) !== 'granted') return toast('Notifications are blocked in your browser settings.');
+    if (Notification.permission !== 'granted') return;
+    const ms = m.getMessaging(auth.app);
+    m.onMessage(ms, p => toast(`🔔 ${p.notification?.title || ''} ${p.notification?.body || ''}`));
+    if (ask) {
+      const token = await m.getToken(ms, { vapidKey: VAPID });
+      if (token) { await setDoc(doc(db, 'users', user.uid), { fcmToken: token }, { merge: true }); toast('Reminders are on. See you tomorrow!'); }
+    }
+  } catch { ask && toast('Couldn’t enable reminders. Check the VAPID key in app.js.'); }
+}
+
+/* ---------- events ---------- */
+view.addEventListener('click', e => {
+  const c = s => e.target.closest(s); let b;
+  if (b = c('[data-sel]')) { sfx.tap(); vib(8); openSheet(+b.dataset.sel, b.hasAttribute('data-scroll')); }
+  else if (b = c('[data-ch]')) tickC(b.dataset.ch, b);
+  else if (b = c('[data-note]')) note(b.dataset.note);
+  else if (b = c('[data-ban]')) updateDoc(doc(db, 'users', b.dataset.ban), { banned: b.dataset.b !== '1' }).then(() => { toast('User updated.'); loadAdmin(); }).catch(() => toast('Couldn’t update this user.'));
+  else if (b = c('[data-lantern]')) lantern(b);
+  else if (b = c('[data-wa]')) wa();
+  else if (b = c('[data-card]')) shareCard();
+  else if (b = c('[data-page]')) { sfx.tap(); go(b.dataset.page); } // Footer links
+  else if (c('#luma')) {
+    sfx.on(); vib(10); const bub = $('.bubble'), l = $('#luma');
+    if (bub) typeIn(bub, pick(TAPS));
+    spark(l);
+    l.classList.add('wiggle'); l.onanimationend = () => l.classList.remove('wiggle');
+  }
+});
+sheet.addEventListener('click', e => {
+  const q = e.target.closest('[data-q]'), s = e.target.closest('[data-sel]');
+  if (q) tickQ(sel, q.dataset.q, q);
+  else if (s) { sfx.tap(); openSheet(+s.dataset.sel, true); }
+  else if (e.target.closest('[data-focus]')) focus();
+  else if (e.target.closest('[data-close]')) closeSheet();
+});
+scrim.onclick = closeSheet;
+$('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) { sfx.tap(); go(b.dataset.tab); } };
+addEventListener('keydown', e => {
+  if (!user || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  const i = '12345'.indexOf(e.key); if (e.key.length === 1 && i >= 0) go(TABS[i]);
+});
+
+function setTheme(t) {
+  if (!THEMES.includes(t)) t = 'dusk';
+  document.documentElement.dataset.theme = t; store.set('theme', t); $('#theme').value = t;
+  $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+}
+setTheme(store.get('theme'));
+$('#theme').onchange = e => setTheme(e.target.value);
+$('#snd').checked = store.get('snd') !== '0';
+$('#snd').onchange = e => { store.set('snd', e.target.checked ? '1' : '0'); sfx.on(); };
+// God mode removed
+$('#av').onclick = e => { e.stopPropagation(); $('#menu').hidden = !$('#menu').hidden; };
+document.addEventListener('click', e => { if (!e.target.closest('#menu')) $('#menu').hidden = true; });
+$('#notif').onclick = () => push(true);
+$('#pdf').onclick = pdf;
+$('#adm').onclick = () => { $('#menu').hidden = true; go('admin'); };
+$('#out').onclick = () => { $('#menu').hidden = true; signOut(auth); };
+$('#google-btn').onclick = () => signInWithPopup(auth, googleProvider).catch(e => toast(e.code === 'auth/popup-closed-by-user' ? 'Sign-in cancelled.' : 'Sign-in failed. Please try again.'));
+
+/* ---------- offline, install, share, lantern, focus, Luma companion ---------- */
+const net = () => { $('#net').hidden = navigator.onLine; };
+addEventListener('online', () => { net(); toast('Back online. Syncing your progress…'); });
+addEventListener('offline', net); net();
+navigator.serviceWorker?.register('sw.js').catch(() => {});
+let deferred;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('#inst').hidden = false; });
+addEventListener('appinstalled', () => { $('#inst').hidden = true; boom(true); toast('Installed! Open Sprint45 from your home screen.'); });
+$('#inst').onclick = () => { $('#menu').hidden = true; deferred?.prompt(); };
+
+const shareTxt = () => { const L = lvl(chN()); return `🏔️ My Sprint45 climb\nLevel ${L + 1}: ${levels[L]} · ⭐ ${xp()} XP\n📅 ${dn()}/45 days · 📚 ${chN()}/80 chapters · 🔥 ${streakNow()}-day streak\nI’m climbing to 95%+ in Class 10. Join me 👇\n${location.origin}${location.pathname}`; };
+const wa = () => window.open('https://wa.me/?text=' + encodeURIComponent(shareTxt()), '_blank', 'noopener');
+$('#shw').onclick = () => { $('#menu').hidden = true; wa(); };
+
+async function shareCard() {
+  await document.fonts?.ready;
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const g = c.getContext('2d');
+  const bg = g.createLinearGradient(0, 0, 0, 1350); bg.addColorStop(0, '#0b1020'); bg.addColorStop(.62, '#2a1f5c'); bg.addColorStop(1, '#6a4a9a');
+  g.fillStyle = bg; g.fillRect(0, 0, 1080, 1350);
+  g.fillStyle = '#fff'; for (let k = 0; k < 80; k++) { g.globalAlpha = .25 + k % 5 / 8; g.fillRect(k * 197 % 1080, k * 89 % 760, 3, 3); } g.globalAlpha = 1;
+  g.fillStyle = '#150f31'; g.beginPath(); g.moveTo(0, 1350); g.lineTo(0, 1030); g.lineTo(250, 790); g.lineTo(420, 960); g.lineTo(650, 700); g.lineTo(870, 950); g.lineTo(1080, 840); g.lineTo(1080, 1350); g.fill();
+  const p = chN() / 80, L = lvl(chN());
+  g.textAlign = 'center'; g.fillStyle = '#f1f0ff'; g.font = '92px "Young Serif",Georgia,serif'; g.fillText('Sprint45', 540, 170);
+  g.fillStyle = '#a9aed9'; g.font = '40px Outfit,sans-serif'; g.fillText(raw() + '’s climb', 540, 240);
+  g.lineWidth = 36; g.lineCap = 'round'; g.strokeStyle = '#ffffff24'; g.beginPath(); g.arc(540, 520, 190, 0, 7); g.stroke();
+  g.strokeStyle = '#5be3c1'; g.beginPath(); g.arc(540, 520, 190, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(p, .001)); g.stroke();
+  g.fillStyle = '#f1f0ff'; g.font = '120px "Young Serif",Georgia,serif'; g.fillText(Math.round(p * 100) + '%', 540, 555);
+  g.fillStyle = '#ffc971'; g.font = '800 54px Outfit,sans-serif'; g.fillText(`Level ${L + 1}: ${levels[L]}`, 540, 830);
+  g.fillStyle = '#f1f0ff'; g.font = '44px Outfit,sans-serif'; g.fillText(`🔥 ${streakNow()}-day streak  ·  ⭐ ${xp()} XP`, 540, 910); g.fillText(`📅 ${dn()}/45 days  ·  📚 ${chN()}/80 chapters`, 540, 980);
+  g.fillStyle = '#a9aed9'; g.font = '36px Outfit,sans-serif'; g.fillText('Join me on the climb to 95%+', 540, 1230); g.fillText(location.host, 540, 1285);
+  const b = await new Promise(r => c.toBlob(r, 'image/png')), f = new File([b], 'sprint45.png', { type: 'image/png' });
+  if (navigator.canShare?.({ files: [f] })) return navigator.share({ files: [f], text: shareTxt() }).catch(() => {});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'sprint45-progress.png'; a.click(); toast('Card saved. Post it anywhere!');
+}
+
+function lantern(el) {
+  const t = new Date().toDateString(); if (P.lantern === t) return;
+  P.lantern = t; const r = Math.random(); let msg;
+  if (r > .93 && P.streakFreeze < 3) { P.streakFreeze++; msg = 'a Streak Freeze ❄️'; }
+  else { const x = r > .75 ? 20 + (Math.random() * 11 | 0) : 5 + (Math.random() * 11 | 0); P.bonus = (P.bonus || 0) + x; msg = `${x} bonus XP ⭐`; }
+  boom(); sfx.win(); vib([20, 40, 20]); spark(el);
+  modal({ icon: '🏮', title: 'Daily lantern', text: `Luma found ${msg} for you. Come back tomorrow for another!`, btn: 'Thanks, Luma!' });
+  save(); hud(); render();
+}
+
+let ft;
+function focus() {
+  const end = Date.now() + 25 * 60 * 1000;
+  modal({ icon: '⏳', title: 'Lantern focus', text: '25 quiet minutes. Phone away, one quest at a time.', html: '<div class="clock" id="clk">25:00</div>', btn: 'Stop',
+    init: () => {
+      clearInterval(ft);
+      ft = setInterval(() => {
+        const left = Math.max(0, Math.ceil((end - Date.now()) / 1000)), c = $('#clk');
+        if (c) c.textContent = `${String(left / 60 | 0).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
+        if (!left) {
+          clearInterval(ft); P.bonus = (P.bonus || 0) + 15; P.focus = (P.focus || 0) + 25; touch(); boom(true); sfx.win();
+          modal({ icon: '🔥', title: 'Focus complete', text: '25 minutes of deep work. +15 XP. Luma is proud of you.', btn: 'Nice!' });
+          after(snap()); nextM();
+        }
+      }, 500);
+    },
+    ok: () => clearInterval(ft) });
+}
+
+let idleT, palT;
+function pal(text) {
+  const p = $('#pal'); p.hidden = false; p.classList.remove('out'); typeIn(p.querySelector('p'), text); sfx.chime();
+  clearTimeout(palT); palT = setTimeout(() => { p.classList.add('out'); palT = setTimeout(() => { p.hidden = true; }, 400); }, 7500);
+}
+function idle() {
+  if (user && tab === 'journey' && !mOpen && !document.hidden && (wide() || !sel)) pal(pick(QUOTES));
+  idleT = setTimeout(idle, 20000);
+}
+const kick = () => { clearTimeout(idleT); idleT = setTimeout(idle, 12000); };
+['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(ev => addEventListener(ev, kick, { passive: true }));
+$('#pal').onclick = () => { $('#pal').hidden = true; };
+kick();
+
+// Test tool removed
+
+/* ---------- auth ---------- */
+let splashed = 0;
+const hideSplash = () => { 
+  if (splashed++) return; 
+  const s = $('#splash'); 
+  // 4.5 Seconds Intro
+  setTimeout(() => { s.style.opacity = 0; setTimeout(() => s.remove(), 800); }, 4500); 
+};
+
+onAuthStateChanged(auth, async u => {
+  user = u; canSave = false; sel = 0; P = fresh(); mq.length = 0; closeSheet();
+  $('#login').hidden = !!u; $('#app').hidden = !u; hideSplash();
+  if (!u) { document.body.classList.remove('hz', 'so'); return; }
+  
+  const adm = u.email === ADMIN;
+  // Show admin and reset button ONLY to admin
+  $('#adm').hidden = $('#rst').hidden = !adm;
+  
+  $('#av').innerHTML = u.photoURL ? `<img src="${esc(u.photoURL)}" referrerpolicy="no-referrer" alt="">` : esc((u.displayName || 'S')[0]);
+  $('#mn').textContent = u.displayName || 'Explorer'; $('#me').textContent = u.email || '';
+  
+  const ref = doc(db, 'users', u.uid); let s;
+  try { s = await Promise.race([getDoc(ref), new Promise((_, no) => setTimeout(no, 4500))]); }
+  catch { try { s = await getDocFromCache(ref); } catch {} }
+  if (user !== u) return;
+  
+  if (!s) toast(navigator.onLine ? 'Couldn’t load your progress. Check your connection.' : 'You’re offline and this device has no saved progress yet.');
+  else {
+    if (s.exists()) {
+      const d = s.data(), p = d.progress || {};
+      if (d.banned) { await signOut(auth); modal({ icon: '🚫', title: 'Account paused', text: 'The admin has paused this account. Contact them to get back on the mountain.' }); return; }
+      P = { ...fresh(), ...p, chapters: p.chapters || {}, days: p.days || {}, notes: p.notes || {}, q: p.q || {}, badges: p.badges || [], streakFreeze: p.streakFreeze ?? 2 };
+    }
+    canSave = true;
+  }
+  if (user !== u) return;
+  go('journey');
+  if (location.hash === '#admin' && adm) go('admin');
+  if (!P.intro) intro();
+  if ('Notification' in window && Notification.permission === 'granted') push(false);
+  save();
+});
