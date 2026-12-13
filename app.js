@@ -5,7 +5,7 @@ import { subjects, days, weeks, phases, rules, faqs, levels, badgesData } from '
 import { STORY, LORE, QUOTES, scene } from './story.js';
 
 const ADMIN = 'wukong227472@gmail.com';
-const VAPID = 'YOUR_PUBLIC_VAPID_KEY'; 
+const VAPID = 'BOJ6j0aJ-qouK7w94Tv3pRo3NE3nFHnFvgVbHdJdCr4Q3JwkRoqwXvPahFUJ_YT7xuTSFFV45GI9cqwJktGByc8'; // <-- Yahan apni key daalo
 const TABS = ['journey', 'chapters', 'stats', 'board', 'guide', 'about', 'privacy', 'terms'];
 const THEMES = ['dusk', 'light', 'cyber', 'nord', 'amoled'];
 
@@ -56,19 +56,21 @@ let P = fresh();
 
 const isDone = n => !!P.days['day' + n];
 const dn = () => days.filter(d => isDone(d.n)).length;
-// Front calculates next unlocked day based on game progression AND date lock
 const front = () => {
   const gameNext = days.find(d => !isDone(d.n))?.n ?? 46;
   return Math.min(gameNext, ACTIVE_DAY > 0 ? ACTIVE_DAY : 0); 
 };
-const unlocked = n => n <= ACTIVE_DAY; // Hard lock by date
+const unlocked = n => n <= ACTIVE_DAY;
 const chN = () => allCh.filter(c => P.chapters[c]).length;
 const lvl = c => Math.min(c / 10 | 0, 8);
 const realmOf = n => Math.max(0, weeks.findIndex(w => n >= w.from && n <= w.to));
 const realmDone = i => days.filter(d => d.n >= weeks[i].from && d.n <= weeks[i].to).every(d => isDone(d.n));
 const quests = d => [['a', 'Core quest', d.a], ['s', 'Social Science', d.s], ['e', 'English', d.e]].filter(x => x[2]);
 const qOn = (n, k) => isDone(n) && P.q[n + k] === undefined ? true : !!P.q[n + k];
-const xp = () => chN() * 10 + dn() * 25 + Object.values(P.q).filter(Boolean).length * 10 + (P.bonus || 0);
+
+// 🔥 FAIR XP LOGIC: Chapters se XP nahi milega, sirf Days se milega!
+const xp = () => dn() * 100 + Object.values(P.q).filter(Boolean).length * 10 + (P.bonus || 0);
+
 const name = () => esc((user?.displayName || 'Explorer').split(' ')[0]);
 const snap = () => ({ L: lvl(chN()), d: dn(), d45: isDone(45), F: realmOf(Math.min(front(), 45)), R: weeks.map((_, i) => realmDone(i)) });
 const gap = () => P.lastActive ? Math.round((new Date(new Date().toDateString()) - new Date(P.lastActive)) / 864e5) : 99;
@@ -184,6 +186,7 @@ function save() {
     const c = chN(), d = dn();
     setDoc(doc(db, 'users', u.uid), { progress: P, displayName: u.displayName, photoURL: u.photoURL, email: u.email, chaptersCompleted: c, daysCompleted: d }, { merge: true })
       .catch(() => toast('Couldn’t save. Check your connection.'));
+    // Leaderboard now tracks Days Completed instead of Chapters
     setDoc(doc(db, 'board', u.uid), { displayName: u.displayName, photoURL: u.photoURL, chaptersCompleted: c, daysCompleted: d }, { merge: true }).catch(() => {});
   }, 500);
 }
@@ -224,8 +227,8 @@ function tickC(c, el) {
   el ||= [...document.querySelectorAll('[data-ch]')].find(x => x.dataset.ch === c);
   const prev = snap(), on = !P.chapters[c]; P.chapters[c] = on;
   if (el) { el.closest('.ch').classList.toggle('on', on); el.setAttribute('aria-pressed', on); }
-  if (on) { if (el) fx(el, '+10 XP'); sfx.on(); vib(15); touch(); toast(`${pick(CHEERS)} ${chN()}/80 chapters`); }
-  else { sfx.off(); toast('Chapter un-ticked (−10 XP).', () => tickC(c)); }
+  if (on) { sfx.on(); vib(10); toast(`Chapter marked done (No XP). Keep climbing!`); }
+  else { sfx.off(); toast('Chapter un-ticked.', () => tickC(c)); }
   after(prev);
 }
 
@@ -264,7 +267,6 @@ function say() {
 function vJourney() {
   const f = front(), c = chN(), L = lvl(c);
   
-  // If date is before start date, show lock screen
   if (ACTIVE_DAY === 0) {
     const diff = Math.ceil((START_DATE - Date.now()) / (1000 * 60 * 60 * 24));
     return `<div class="lock-screen" style="display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:60vh; text-align:center;">
@@ -297,7 +299,7 @@ function vJourney() {
 }
 
 function vChapters() {
-  return `<h2>Chapter vault</h2><p class="muted">${chN()} of 80 collected. Tick a chapter after its NCERT practice. Tap ✎ to jot notes.</p>` +
+  return `<h2>Chapter vault</h2><p class="muted">${chN()} of 80 collected. Tick a chapter after its NCERT practice. Tap ✎ to jot notes. <br><small style="color:var(--acc)">Note: Chapters no longer give XP. XP is earned by completing Daily Quests.</small></p>` +
     Object.entries(subjects).map(([s, list]) => {
       const k = list.filter(x => P.chapters[x]).length;
       return `<section class="sub"><header class="row"><h3>${s}</h3><b>${k}/${list.length}</b></header>${bar(k, list.length)}<div class="chs">${list.map(x => `<div class="ch${P.chapters[x] ? ' on' : ''}"><button class="chk" data-ch="${esc(x)}" aria-pressed="${!!P.chapters[x]}"><i class="tick"></i>${esc(x)}</button><button class="nb" data-note="${esc(x)}" aria-label="Notes for ${esc(x)}">${P.notes[x] ? '📝' : '✎'}</button></div>`).join('')}</div></section>`;
@@ -314,13 +316,17 @@ function vStats() {
   <div class="sub">${subs}</div><div class="share"><button class="go wa" data-wa>💬 Share on WhatsApp</button><button class="ic" data-card>🖼️ Share card</button></div><h2>Relics</h2><div class="badges">${bd}</div>`;
 }
 
-const vBoard = () => `<h2 class="center">Summit leaders</h2><p class="muted center">Ranked by chapters collected.</p><div class="podium" id="pod"><div class="luma"></div></div>`;
+const vBoard = () => `<h2 class="center">Summit leaders</h2><p class="muted center">Ranked by Days Completed. (Chapters don't count here).</p><div class="podium" id="pod"><div class="luma"></div></div>`;
 async function loadBoard() {
   const set = h => { const el = $('#pod'); if (el) el.innerHTML = h; };
   try {
-    const s = await getDocs(query(collection(db, 'board'), orderBy('chaptersCompleted', 'desc'), limit(3)));
+    // 🔥 FIX: Leaderboard is now sorted by daysCompleted!
+    const s = await getDocs(query(collection(db, 'board'), orderBy('daysCompleted', 'desc'), limit(3)));
     const top = s.docs.map(d => d.data()).filter(u => u.displayName);
-    set(top.length ? [1, 0, 2].filter(i => top[i]).map(i => { const u = top[i]; return `<div class="pod r${i + 1}">${i === 0 ? '<span class="crown">👑</span>' : ''}${u.photoURL ? `<img src="${esc(u.photoURL)}" referrerpolicy="no-referrer" alt="">` : '<div class="avl"></div>'}<b>${esc(u.displayName.split(' ')[0])}</b><small>${u.chaptersCompleted || 0} chapters</small><div class="blk">${i + 1}</div></div>`; }).join('') : '<p class="muted">No climbers yet. Finish a chapter and take the first spot.</p>');
+    set(top.length ? [1, 0, 2].filter(i => top[i]).map(i => { 
+      const u = top[i]; 
+      return `<div class="pod r${i + 1}">${i === 0 ? '<span class="crown">👑</span>' : ''}${u.photoURL ? `<img src="${esc(u.photoURL)}" referrerpolicy="no-referrer" alt="">` : '<div class="avl"></div>'}<b>${esc(u.displayName.split(' ')[0])}</b><small>${u.daysCompleted || 0} Days Cleared</small><div class="blk">${i + 1}</div></div>`; 
+    }).join('') : '<p class="muted">No climbers yet. Finish a day and take the first spot.</p>');
   } catch { set('<p class="muted">Couldn’t load the ranks. ' + (navigator.onLine ? 'Update your Firestore rules.' : 'Ranks need an internet connection.') + '</p>'); }
 }
 
@@ -331,16 +337,16 @@ const vGuide = () => `<h2>The map of the mountain</h2><div class="phs">${phases.
   <h2>Rules of the climb</h2><div class="stack">${rules.map(r => { const [t, d] = r.split('|'); return `<div class="st"><b>${t}</b><p class="muted">${d}</p></div>`; }).join('')}</div>
   <h2>If the plan slips</h2><div class="stack">${faqs.map(([q, a]) => `<details class="st"><summary>${q}</summary><p class="muted">${a}</p></details>`).join('')}</div>`;
 
-// NAYA: Content Pages
+// NAYA: Professional Content for Pages
 const vAbout = () => `<div class="doc-page fade-in">
   <h2>About Sprint45</h2>
-  <p>Sprint45 is a premium, story-driven study planner designed specifically for CBSE Class 10 students. We believe that preparing for board exams shouldn't feel like a burden, but rather an epic journey.</p>
+  <p>Sprint45 is a premium, story-driven study planner designed specifically for CBSE Class 10 students. We believe that preparing for board exams shouldn't feel like a chaotic burden, but rather an epic, structured journey.</p>
   <h3>Our Mission</h3>
-  <p>To help students conquer the 80-chapter syllabus in exactly 45 days through structured daily quests, gamification (XP, Streaks, Realms), and active recall.</p>
+  <p>To help students conquer the 80-chapter syllabus in exactly 45 days through structured daily quests, gamification (XP, Streaks, Realms), and active recall. We transform overwhelming syllabus pressure into a daily, achievable habit.</p>
   <h3>Why Story-Driven?</h3>
-  <p>Traditional planners are boring. By turning your preparation into a climb up a mountain (with Luma, your spirit guide), we make discipline addictive. Every day you study, you push back "The Haze" and relight a star.</p>
-  <h3>Data Privacy</h3>
-  <p>Your data is yours. We don't sell it, and we don't share it. It is securely stored in Firebase and linked only to your Google account.</p>
+  <p>Traditional planners are boring and easy to abandon. By turning your preparation into a climb up a mountain (guided by Luma, your spirit companion), we make discipline addictive. Every day you study, you push back "The Haze" of procrastination and relight a star.</p>
+  <h3>Data Privacy First</h3>
+  <p>Your data is strictly yours. We don't sell it, we don't show ads, and we don't share your private chapter notes. Everything is securely stored using Google's Firebase infrastructure and linked only to your Google account.</p>
   <button class="ic back-btn" data-page="journey">← Back to Journey</button>
 </div>`;
 
@@ -348,13 +354,13 @@ const vPrivacy = () => `<div class="doc-page fade-in">
   <h2>Privacy Policy</h2>
   <p>Last updated: December 2026</p>
   <h3>1. Information We Collect</h3>
-  <p>When you log in with Google, we receive your basic profile info (Name, Email, Profile Picture). We also store your study progress (chapters completed, daily targets) in Firebase.</p>
-  <h3>2. How We Use It</h3>
-  <p>Your email is used solely for account identification. Your name and profile picture appear on the anonymous Leaderboard. Your study data is used to calculate your Level, XP, and Streak.</p>
-  <h3>3. What We Don't Do</h3>
-  <p>We <strong>do not</strong> sell your data to third parties. We <strong>do not</strong> show ads. We <strong>do not</strong> share your private notes with anyone.</p>
+  <p>When you authenticate via Google, we receive your basic profile info (Name, Email, Profile Picture). We also store your study progress (chapters completed, days completed, notes) in Google Firebase.</p>
+  <h3>2. How We Use Your Data</h3>
+  <p>Your email is used solely for account identification. Your name and profile picture appear on the global Leaderboard. Your study data is used purely to calculate your Level, XP, and Streak.</p>
+  <h3>3. What We Do NOT Do</h3>
+  <p>We <strong>do not</strong> sell your data to third parties. We <strong>do not</strong> show advertisements. We <strong>do not</strong> share your private notes with anyone, including other students.</p>
   <h3>4. Data Deletion</h3>
-  <p>You can reset your progress at any time from the menu. If you wish to permanently delete your account, contact us at wukong227472@gmail.com.</p>
+  <p>You can reset your progress at any time from the settings menu. If you wish to permanently delete your account and all associated data, you can contact us at wukong227472@gmail.com.</p>
   <button class="ic back-btn" data-page="journey">← Back to Journey</button>
 </div>`;
 
@@ -362,13 +368,13 @@ const vTerms = () => `<div class="doc-page fade-in">
   <h2>Terms & Conditions</h2>
   <p>Last updated: December 2026</p>
   <h3>1. Acceptance of Terms</h3>
-  <p>By using Sprint45, you agree to these terms. This platform is an educational tool designed to assist your self-study.</p>
+  <p>By accessing Sprint45, you agree to these terms. This platform is an educational tool designed to assist your self-study, not replace your school or coaching.</p>
   <h3>2. Educational Disclaimer</h3>
-  <p>While Sprint45 provides a highly optimized plan to cover the syllabus, we do not guarantee specific marks in your board exams. Your success depends on your actual effort and understanding.</p>
-  <h3>3. Fair Usage</h3>
-  <p>You agree not to exploit bugs, use scripts to automate progress, or attempt to hack the leaderboard. The Admin reserves the right to ban any account violating these rules.</p>
+  <p>While Sprint45 provides a highly optimized plan to cover the syllabus, we do not guarantee specific marks in your board exams. Your success depends entirely on your actual effort and understanding.</p>
+  <h3>3. Fair Usage Policy</h3>
+  <p>You agree not to exploit bugs, use scripts/bots to automate progress, or attempt to manipulate the Leaderboard. The Admin reserves the right to ban any account that violates fair usage or attempts to cheat the system.</p>
   <h3>4. Service Availability</h3>
-  <p>We strive to keep the platform online 24/7, but we are not liable for downtime due to Firebase issues or internet outages. Your progress saves offline and will sync when you reconnect.</p>
+  <p>We strive to keep the platform online 24/7. However, we are not liable for temporary downtime due to Firebase outages. Your progress is saved offline and will sync automatically when you reconnect.</p>
   <button class="ic back-btn" data-page="journey">← Back to Journey</button>
 </div>`;
 
@@ -383,7 +389,23 @@ async function loadAdmin() {
 
 const V = { journey: vJourney, chapters: vChapters, stats: vStats, board: vBoard, guide: vGuide, about: vAbout, privacy: vPrivacy, terms: vTerms, admin: vAdmin };
 function render(anim) {
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  // 🔥 BULLETPROOF GLOBAL LOCK
+  const isLocked = (ACTIVE_DAY === 0);
+  
+  if (isLocked && !['journey', 'about', 'privacy', 'terms'].includes(tab)) {
+    tab = 'journey';
+  }
+
+  document.querySelectorAll('#tabs button').forEach(b => {
+    b.classList.toggle('on', b.dataset.tab === tab);
+    // Agar lock hai, toh Journey ke alawa saare tabs hide kardo
+    if (isLocked && b.dataset.tab !== 'journey') {
+      b.hidden = true;
+    } else {
+      b.hidden = false;
+    }
+  });
+
   view.classList.toggle('in', !!anim);
   view.innerHTML = V[tab]();
   if (tab === 'journey') { const b = $('.bubble'); if (b) anim ? typeIn(b, say()) : (b.textContent = say()); }
@@ -392,10 +414,15 @@ function render(anim) {
   hud();
 }
 function go(t) {
+  // 🔥 GLOBAL LOCK CHECK
+  if (ACTIVE_DAY === 0 && !['journey', 'about', 'privacy', 'terms'].includes(t)) {
+    toast("The mountain is locked until Dec 15, 2026.");
+    return;
+  }
   tab = t; closeSheet();
   document.body.classList.toggle('jy', t === 'journey');
   render(true);
-  if (t === 'journey' && wide()) openSheet(Math.min(front(), 45));
+  if (t === 'journey' && wide() && ACTIVE_DAY > 0) openSheet(Math.min(front(), 45));
   scrollTo(0, 0);
 }
 
@@ -444,7 +471,7 @@ view.addEventListener('click', e => {
   else if (b = c('[data-lantern]')) lantern(b);
   else if (b = c('[data-wa]')) wa();
   else if (b = c('[data-card]')) shareCard();
-  else if (b = c('[data-page]')) { sfx.tap(); go(b.dataset.page); } // Footer links
+  else if (b = c('[data-page]')) { sfx.tap(); go(b.dataset.page); } 
   else if (c('#luma')) {
     sfx.on(); vib(10); const bub = $('.bubble'), l = $('#luma');
     if (bub) typeIn(bub, pick(TAPS));
@@ -475,7 +502,6 @@ setTheme(store.get('theme'));
 $('#theme').onchange = e => setTheme(e.target.value);
 $('#snd').checked = store.get('snd') !== '0';
 $('#snd').onchange = e => { store.set('snd', e.target.checked ? '1' : '0'); sfx.on(); };
-// God mode removed
 $('#av').onclick = e => { e.stopPropagation(); $('#menu').hidden = !$('#menu').hidden; };
 document.addEventListener('click', e => { if (!e.target.closest('#menu')) $('#menu').hidden = true; });
 $('#notif').onclick = () => push(true);
@@ -562,14 +588,11 @@ const kick = () => { clearTimeout(idleT); idleT = setTimeout(idle, 12000); };
 $('#pal').onclick = () => { $('#pal').hidden = true; };
 kick();
 
-// Test tool removed
-
 /* ---------- auth ---------- */
 let splashed = 0;
 const hideSplash = () => { 
   if (splashed++) return; 
   const s = $('#splash'); 
-  // 4.5 Seconds Intro
   setTimeout(() => { s.style.opacity = 0; setTimeout(() => s.remove(), 800); }, 4500); 
 };
 
@@ -579,7 +602,6 @@ onAuthStateChanged(auth, async u => {
   if (!u) { document.body.classList.remove('hz', 'so'); return; }
   
   const adm = u.email === ADMIN;
-  // Show admin and reset button ONLY to admin
   $('#adm').hidden = $('#rst').hidden = !adm;
   
   $('#av').innerHTML = u.photoURL ? `<img src="${esc(u.photoURL)}" referrerpolicy="no-referrer" alt="">` : esc((u.displayName || 'S')[0]);
