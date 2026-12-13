@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c1222">
+  <title>Sprint45: CBSE Class 10 Master Plan</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎯</text></svg>">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+<body>
+  <div id="splash"><div class="loader"></div></div>
+
+  <main id="login" hidden>
+    <div class="login-card">
+      <div class="logo big">Sprint<span>45</span></div>
+      <h1>Your 45-day path to 95%+</h1>
+      <p>The CBSE Class 10 master plan: 80 chapters, one clear target every day, saved to your account.</p>
+      <button id="google-btn" class="btn">
+        <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="20" alt=""> Continue with Google
+      </button>
+      <div class="teaser" id="teaser" aria-hidden="true"></div>
+    </div>
+  </main>
+
+  <div id="app" hidden>
+    <!-- LOCK SCREEN (Date 15 Dec se pehle) -->
+    <div id="lock-screen" class="lock-container" hidden>
+      <div class="lock-icon">🔒</div>
+      <h1>The Sprint has not started yet.</h1>
+      <p>Get ready! The 45-day journey begins on <strong>December 15th</strong>.</p>
+      <p id="countdown-text" style="color: var(--done); font-size: 1.5rem; font-weight: bold; margin-top: 20px;"></p>
+    </div>
+
+    <!-- MAIN APP (Date 15 Dec ke baad) -->
+    <div id="main-content" hidden>
+      <header class="nav">
+        <div class="logo">Sprint<span>45</span></div>
+        <div class="nav-user">
+          <span id="streak" class="lvl" title="Daily Streak" style="color:#ff7b00; display:flex; align-items:center; gap:4px;">🔥 <span id="streak-count">0</span> <span id="freeze-count" title="Streak Freezes available">❄️0</span></span>
+          
+          <div class="dropdown">
+            <button id="settings-btn" class="ic" title="Settings">⚙️</button>
+            <div class="dropdown-menu" id="settings-menu">
+              <div class="menu-title">Theme</div>
+              <select id="theme-select" class="input-select">
+                <option value="dark">Default Dark</option>
+                <option value="light">Light</option>
+                <option value="cyberpunk">Cyberpunk</option>
+                <option value="nord">Nord</option>
+                <option value="amoled">AMOLED</option>
+              </select>
+              <div class="menu-title">Notifications</div>
+              <button id="enable-notif-btn" class="ic" style="width:100%; text-align:left;">🔔 Enable Reminders</button>
+              <button id="download-pdf-btn" class="ic" style="width:100%; text-align:left; margin-top:8px;">📄 Download Progress PDF</button>
+            </div>
+          </div>
+
+          <span id="lvl" class="lvl">L1</span>
+          <img id="avatar" alt="" referrerpolicy="no-referrer">
+          <span id="uname" class="uname"></span>
+          <button id="logout" class="ic">Log out</button>
+        </div>
+      </header>
+
+      <nav class="tabs" id="tabs" aria-label="Sections">
+        <button data-tab="home"><span>🏠</span>Home</button>
+        <button data-tab="plan"><span>⚡</span>Plan</button>
+        <button data-tab="syllabus"><span>📚</span>Syllabus</button>
+        <button data-tab="stats"><span>📊</span>Stats</button>
+        <button data-tab="board"><span>🏆</span>Ranks</button>
+        <button data-tab="guide"><span>🧭</span>Guide</button>
+      </nav>
+
+      <main class="wrap">
+        <div id="admin-view" hidden>
+          <h2>Admin Panel</h2>
+          <p class="muted">Manage users and system status.</p>
+          <div id="admin-users-list" class="admin-list"></div>
+        </div>
+        <div id="view"></div>
+      </main>
+
+      <footer class="foot">Made by Wukong. <a href="mailto:wukong227472@gmail.com">Contact</a></footer>
+    </div>
+  </div>
+
+  <div id="notes-modal" class="modal" hidden>
+    <div class="modal-content">
+      <h3 id="note-title">Notes</h3>
+      <textarea id="note-text" placeholder="Write your formulas, mistakes, or key points here..."></textarea>
+      <div class="modal-actions">
+        <button id="note-cancel" class="ic">Cancel</button>
+        <button id="note-save" class="btn" style="padding: 8px 16px;">Save Note</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pdf-template" style="display:none; padding:40px; background:#fff; color:#000; font-family:sans-serif;">
+    <h1 style="margin-bottom:10px;">Sprint45 Progress Report</h1>
+    <p style="color:#666; margin-bottom:30px;">Generated on: <span id="pdf-date"></span></p>
+    <h2 style="margin-bottom:15px;">Student Details</h2>
+    <p><strong>Name:</strong> <span id="pdf-name"></span></p>
+    <p><strong>Email:</strong> <span id="pdf-email"></span></p>
+    <p><strong>Current Level:</strong> <span id="pdf-level"></span></p>
+    <h2 style="margin:30px 0 15px;">Overall Progress</h2>
+    <p><strong>Chapters Completed:</strong> <span id="pdf-chapters"></span> / 80</p>
+    <p><strong>Days Completed:</strong> <span id="pdf-days"></span> / 45</p>
+    <p><strong>Current Streak:</strong> <span id="pdf-streak"></span> Days</p>
+    <h2 style="margin:30px 0 15px;">Subject Breakdown</h2>
+    <ul id="pdf-subjects" style="margin-left:20px; line-height:1.8;"></ul>
+  </div>
+
+  <div id="toasts" aria-live="polite"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
