@@ -5,7 +5,7 @@ import { subjects, days, weeks, phases, rules, faqs, levels, badgesData } from '
 import { STORY, LORE, QUOTES, scene } from './story.js';
 
 const ADMIN = 'wukong227472@gmail.com';
-const VAPID = 'YOUR_PUBLIC_VAPID_KEY'; 
+const VAPID = 'BOJ6j0aJ-qouK7w94Tv3pRo3NE3nFHnFvgVbHdJdCr4Q3JwkRoqwXvPahFUJ_YT7xuTSFFV45GI9cqwJktGByc8'; 
 const TABS = ['journey', 'chapters', 'stats', 'board', 'guide', 'about', 'privacy', 'terms'];
 const THEMES = ['dusk', 'light', 'cyber', 'nord', 'amoled'];
 
