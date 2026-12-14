@@ -210,3 +210,53 @@ details.st summary{cursor:pointer;font-weight:600}
 .doc-page ul{padding-left:20px}
 .doc-page li{margin-bottom:6px}
 .doc-page .back-btn{margin-top:20px}
+/* ===== Tomorrow Preview ===== */
+.node.preview{
+  border-style:dashed;
+  border-color:var(--acc);
+  color:var(--acc);
+  background:color-mix(in srgb,var(--acc) 12%,var(--bg));
+  box-shadow:0 0 18px -6px var(--acc);
+}
+.node.preview::after{
+  content:'👁️';
+  position:absolute;
+  right:-4px;
+  bottom:-4px;
+  font-size:.85rem;
+  line-height:1;
+  filter:drop-shadow(0 2px 4px #000);
+  animation:bob 2.4s ease-in-out infinite;
+}
+@media(hover:hover){ .node.preview:hover{ transform:scale(1.12); } }
+
+.prev-banner{
+  padding:10px 14px;
+  border-radius:14px;
+  border:1px dashed var(--acc);
+  background:color-mix(in srgb,var(--acc) 10%,transparent);
+  color:var(--ink);
+  font-size:.86rem;
+  line-height:1.45;
+  margin-bottom:12px;
+}
+.prev-banner b{ color:var(--acc); }
+
+.q.preview{
+  border-style:dashed;
+  border-color:var(--acc);
+  background:color-mix(in srgb,var(--acc) 6%,transparent);
+  opacity:.85;
+}
+.q.preview .tick{
+  border-style:dashed;
+  border-color:var(--acc);
+  opacity:.75;
+}
+.q.preview .tick::after{
+  content:'👁';
+  color:var(--acc);
+  font-size:11px;
+  transform:scale(1);
+}
+.q.preview:active{ transform:scale(.98); }
