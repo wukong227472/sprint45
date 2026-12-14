@@ -5,7 +5,7 @@ import { subjects, days, weeks, phases, rules, faqs, levels, badgesData } from '
 import { STORY, LORE, QUOTES, scene } from './story.js';
 
 const ADMIN = 'wukong227472@gmail.com';
-const VAPID = 'BOJ6j0aJ-qouK7w94Tv3pRo3NE3nFHnFvgVbHdJdCr4Q3JwkRoqwXvPahFUJ_YT7xuTSFFV45GI9cqwJktGByc8'; // <-- Yahan apni key daalo
+const VAPID = 'BOJ6j0aJ-qouK7w94Tv3pRo3NE3nFHnFvgVbHdJdCr4Q3JwkRoqwXvPahFUJ_YT7xuTSFFV45GI9cqwJktGByc8';
 const TABS = ['journey', 'chapters', 'stats', 'board', 'guide', 'about', 'privacy', 'terms'];
 const THEMES = ['dusk', 'light', 'cyber', 'nord', 'amoled'];
 
@@ -19,7 +19,21 @@ function getActiveDay() {
   if (now > END_DATE) return 45;  // Fully unlocked after Jan 30
   return Math.floor((now - START_DATE) / (1000 * 60 * 60 * 24)) + 1;
 }
-const ACTIVE_DAY = getActiveDay();
+let ACTIVE_DAY = getActiveDay();
+
+// Auto-unlock if page stays open past midnight
+setInterval(() => {
+  const d = getActiveDay();
+  if (d !== ACTIVE_DAY) {
+    ACTIVE_DAY = d;
+    if (user) {
+      render();
+      hud();
+      if (tab === 'journey') { const b = $('.bubble'); if (b) typeIn(b, say()); }
+      toast(d > 0 ? `Day ${d} is now unlocked!` : 'The mountain is locked.');
+    }
+  }
+}, 30000);
 
 const REALMS = [
   ['🏕️', 'Base Camp', 'Pack light and think big. Every legend starts at the foot of the mountain.'],
@@ -48,6 +62,7 @@ const pick = a => a[Math.random() * a.length | 0];
 const wide = () => matchMedia('(min-width:960px)').matches;
 const allCh = Object.values(subjects).flat();
 const bar = (k, t) => `<div class="bar"><i style="width:${t ? Math.round(k / t * 100) : 0}%"></i></div>`;
+const dayDate = n => new Date(START_DATE + (n - 1) * 864e5).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
 /* ---------- state ---------- */
 let user = null, tab = 'journey', sel = 0, canSave = false, timer;
@@ -56,9 +71,13 @@ let P = fresh();
 
 const isDone = n => !!P.days['day' + n];
 const dn = () => days.filter(d => isDone(d.n)).length;
+
+// Today's pending day; if all unlocked days are done, return tomorrow (for preview)
 const front = () => {
-  const gameNext = days.find(d => !isDone(d.n))?.n ?? 46;
-  return Math.min(gameNext, ACTIVE_DAY > 0 ? ACTIVE_DAY : 0); 
+  if (ACTIVE_DAY === 0) return 0;
+  const pendingToday = days.find(d => d.n <= ACTIVE_DAY && !isDone(d.n))?.n;
+  if (pendingToday) return pendingToday;
+  return Math.min(ACTIVE_DAY + 1, 45);
 };
 const unlocked = n => n <= ACTIVE_DAY;
 const chN = () => allCh.filter(c => P.chapters[c]).length;
@@ -186,7 +205,6 @@ function save() {
     const c = chN(), d = dn();
     setDoc(doc(db, 'users', u.uid), { progress: P, displayName: u.displayName, photoURL: u.photoURL, email: u.email, chaptersCompleted: c, daysCompleted: d }, { merge: true })
       .catch(() => toast('Couldn’t save. Check your connection.'));
-    // Leaderboard now tracks Days Completed instead of Chapters
     setDoc(doc(db, 'board', u.uid), { displayName: u.displayName, photoURL: u.photoURL, chaptersCompleted: c, daysCompleted: d }, { merge: true }).catch(() => {});
   }, 500);
 }
@@ -206,6 +224,12 @@ function after(prev) {
 }
 
 function tickQ(n, k, el) {
+  // 🛡️ PREVIEW GUARD: Tomorrow's day is preview only
+  if (ACTIVE_DAY === 0 || n > ACTIVE_DAY) {
+    sfx.tap();
+    toast(`Day ${n} is tomorrow’s preview. You can tick it when it unlocks.`);
+    return;
+  }
   const qs = quests(days[n - 1]), was = isDone(n), prev = snap();
   el ||= sel === n ? sheet.querySelector(`[data-q="${k}"]`) : null;
   if (was) qs.forEach(([x]) => { if (P.q[n + x] === undefined) P.q[n + x] = true; });
@@ -236,18 +260,28 @@ function tickC(c, el) {
 const mark = () => document.querySelectorAll('.node').forEach(n => n.classList.toggle('sel', +n.dataset.sel === sel));
 function status() {
   const el = $('#stat'); if (!el || !sel) return;
+  if (sel > ACTIVE_DAY) {
+    el.innerHTML = `👀 Preview only. Day ${sel} unlocks tomorrow — use this to plan ahead.`;
+    return;
+  }
   const qs = quests(days[sel - 1]), k = qs.filter(([x]) => qOn(sel, x)).length;
+  const canNext = sel < 45 && (sel + 1 <= ACTIVE_DAY || (ACTIVE_DAY > 0 && ACTIVE_DAY < 45 && sel + 1 === ACTIVE_DAY + 1));
+  const nextLabel = sel + 1 > ACTIVE_DAY ? `Preview Day ${sel + 1} 👁️` : `Next: Day ${sel + 1}`;
   el.innerHTML = isDone(sel)
-    ? `✨ Day cleared! ${k < qs.length ? 'Re-tick a quest to win its XP back.' : 'Luma is glowing.'}${sel < 45 && unlocked(sel + 1) ? ` <button class="go" data-sel="${sel + 1}">Next: Day ${sel + 1}</button>` : ''}`
+    ? `✨ Day cleared! ${k < qs.length ? 'Re-tick a quest to win its XP back.' : 'Luma is glowing.'}${canNext ? ` <button class="go" data-sel="${sel + 1}">${nextLabel}</button>` : ''}`
     : `${k}/${qs.length} quests done. Clear them all for +25 bonus XP.`;
 }
 function openSheet(n, scroll) {
   sel = n;
+  const isPrev = n > ACTIVE_DAY;
   const d = days[n - 1], i = realmOf(n), r = REALMS[i];
-  sheet.innerHTML = `<div class="grab"></div><p class="muted">${r[0]} ${r[1]}</p><h2>Day ${n}</h2><p class="whisper">“${LORE[i][2 + (n - weeks[i].from) % 3]}” <small>Luma</small></p>
-    ${quests(d).map(([k, l, t]) => `<button class="q${qOn(n, k) ? ' on' : ''}" data-q="${k}" aria-pressed="${qOn(n, k)}"><i class="tick"></i><span><small>${l}</small>${esc(t)}</span></button>`).join('')}
-    <div class="goal"><small>Target for today</small><p>${esc(d.t)}</p></div><div id="stat"></div>
-    <button class="ic" data-focus>⏳ 25-minute focus</button><button class="ic" data-close>Close</button>`;
+  const when = dayDate(n);
+  sheet.innerHTML = `<div class="grab"></div><p class="muted">${r[0]} ${r[1]}</p><h2>Day ${n}${isPrev ? ' · Preview' : ''}</h2>
+    ${isPrev ? `<div class="prev-banner">👀 <b>Tomorrow’s plan (${when}).</b> Preview it tonight to prepare — ticking unlocks on ${when}.</div>` : ''}
+    <p class="whisper">“${LORE[i][2 + (n - weeks[i].from) % 3]}” <small>Luma</small></p>
+    ${quests(d).map(([k, l, t]) => `<button class="q${qOn(n, k) ? ' on' : ''}${isPrev ? ' preview' : ''}" data-q="${k}" aria-pressed="${qOn(n, k)}"><i class="tick"></i><span><small>${l}${isPrev ? ' · tomorrow' : ''}</small>${esc(t)}</span></button>`).join('')}
+    <div class="goal"><small>Target for ${isPrev ? 'tomorrow' : 'today'}</small><p>${esc(d.t)}</p></div><div id="stat"></div>
+    <button class="ic" data-focus>${isPrev ? '⏳ Focus unlocks tomorrow' : '⏳ 25-minute focus'}</button><button class="ic" data-close>Close</button>`;
   status(); mark();
   sheet.classList.add('open'); scrim.classList.add('open'); document.body.classList.add('so'); sheet.scrollTop = 0;
   if (scroll) $(`.node[data-sel="${n}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -259,6 +293,7 @@ function say() {
   if (ACTIVE_DAY === 0) return "The mountain is sleeping. Return on December 15th, 2026 to light the first star.";
   const f = front(), n = raw(), s = streakNow(), i = realmOf(Math.min(f, 45));
   if (f > 45) return `You did it, ${n}. The Lantern is whole and the Haze is gone. I have never glowed this bright.`;
+  if (f > ACTIVE_DAY) return `Today’s quests are cleared, ${n}! Tomorrow is Day ${f}. I’ve laid out the preview so you can plan tonight. Rest up.`;
   if (hazy()) return `The Haze crept in while you were away, ${n}. One quest pushes it back. Just one.`;
   if (!dn() && !Object.values(P.q).some(Boolean)) return `Hi ${n}! Tap Day 1 and let’s relight the very first star together.`;
   return [`Day ${f} is waiting, ${n}. ${REALMS[i][2]}`, s > 1 ? `${s} days in a row. My flame is dancing!` : `One quest at a time, ${n}. That’s how the Lantern gets relit.`, `${45 - dn()} stars still dark. Let’s light another.`][(new Date().getDate() + f) % 3];
@@ -282,20 +317,22 @@ function vJourney() {
     const pt = ds.map((d, k) => [+(50 + 27 * Math.sin(d.n * 1.05)).toFixed(1), 44 + k * 84]);
     const segs = pt.slice(1).map((p, k) => { const q = pt[k], m = (q[1] + p[1]) / 2; return `<path class="seg${isDone(ds[k].n) ? ' on' : ''}" d="M${q[0]} ${q[1]}C${q[0]} ${m} ${p[0]} ${m} ${p[0]} ${p[1]}"/>`; }).join('');
     const nodes = ds.map((d, k) => {
-      const n = d.n, fin = isDone(n), open = unlocked(n) || fin;
-      return `<button class="node${fin ? ' done' : ''}${n === f ? ' now' : ''}${open ? '' : ' lock'}${n === w.to ? ' boss' : ''}${n === sel ? ' sel' : ''}" style="left:${pt[k][0]}%;top:${pt[k][1]}px;--d:${k * 45}ms" data-sel="${n}" ${open ? '' : 'disabled'} aria-label="Day ${n}">${n === f ? '<i class="pin"></i>' : ''}${fin ? '✓' : open ? n : '🔒'}</button>`;
+      const n = d.n, fin = isDone(n);
+      const isPrev = ACTIVE_DAY > 0 && ACTIVE_DAY < 45 && n === ACTIVE_DAY + 1;
+      const open = unlocked(n) || fin || isPrev;
+      return `<button class="node${fin ? ' done' : ''}${n === f && !isPrev ? ' now' : ''}${isPrev ? ' preview' : ''}${open ? '' : ' lock'}${n === w.to ? ' boss' : ''}${n === sel ? ' sel' : ''}" style="left:${pt[k][0]}%;top:${pt[k][1]}px;--d:${k * 45}ms" data-sel="${n}" ${open ? '' : 'disabled'} aria-label="${isPrev ? `Preview Day ${n}` : `Day ${n}`}">${n === f && !isPrev ? '<i class="pin"></i>' : ''}${fin ? '✓' : open ? n : '🔒'}</button>`;
     }).join('');
-    const k = ds.filter(d => isDone(d.n)).length, lk = !w.from > ACTIVE_DAY;
-    return `<section class="realm${realmDone(i) ? ' clear' : ''}${lk ? ' lk' : ''}"><header><figure class="sc-wrap">${scene(i, 'b')}${lk ? `<span class="lkb">🔒 Clear Day ${w.from - 1} to enter</span>` : ''}</figure><div class="rt"><span class="re">${REALMS[i][0]}</span><div><h3>${REALMS[i][1]}</h3><p>${REALMS[i][2]}</p></div><b>${k}/${ds.length}</b></div></header><div class="map" style="height:${H}px"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none">${segs}</svg>${nodes}</div></section>`;
+    const k = ds.filter(d => isDone(d.n)).length, lk = w.from > ACTIVE_DAY + 1;
+    return `<section class="realm${realmDone(i) ? ' clear' : ''}${lk ? ' lk' : ''}"><header><figure class="sc-wrap">${scene(i, 'b')}${lk ? `<span class="lkb">🔒 Opens ${dayDate(w.from)}</span>` : ''}</figure><div class="rt"><span class="re">${REALMS[i][0]}</span><div><h3>${REALMS[i][1]}</h3><p>${REALMS[i][2]}</p></div><b>${k}/${ds.length}</b></div></header><div class="map" style="height:${H}px"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none">${segs}</svg>${nodes}</div></section>`;
   }).join('');
   return `<section class="hero"><div class="luma" id="luma" role="button" aria-label="Tap Luma"></div><p class="bubble"></p></section>
   <section class="row3">
     <div class="st"><small>Level ${L + 1}</small><b>${levels[L]}</b>${bar(L < 8 ? c % 10 : 1, L < 8 ? 10 : 1)}<small>${L < 8 ? `${10 - c % 10} to ${levels[L + 1]}` : 'Max level'}</small></div>
     <div class="st"><small>Days cleared</small><b>${dn()}<small>/45</small></b>${bar(dn(), 45)}</div>
-    <div class="st"><small>Total XP</small><b>⭐ ${xp()}</b><small>${c}/80 chapters</small></div>
+    <div class="st"><small>Total XP</small><b>⭐ ${xp()}</b><small>${dn()}/45 days</small></div>
   </section>
   ${P.lantern !== new Date().toDateString() ? '<div class="center"><button class="chest" data-lantern>🏮 Claim today’s lantern</button></div>' : ''}
-  <div class="center"><button class="go" data-sel="${Math.min(f, 45)}" data-scroll>${f > 45 ? 'Revisit the summit' : dn() ? 'Continue Day ' + f : 'Start Day 1'}</button></div>${map}`;
+  <div class="center"><button class="go" data-sel="${Math.min(f, 45)}" data-scroll>${f > 45 ? 'Revisit the summit' : f > ACTIVE_DAY ? `Preview Tomorrow: Day ${f} 👁️` : dn() ? 'Continue Day ' + f : 'Start Day 1'}</button></div>${map}`;
 }
 
 function vChapters() {
@@ -320,7 +357,6 @@ const vBoard = () => `<h2 class="center">Summit leaders</h2><p class="muted cent
 async function loadBoard() {
   const set = h => { const el = $('#pod'); if (el) el.innerHTML = h; };
   try {
-    // 🔥 FIX: Leaderboard is now sorted by daysCompleted!
     const s = await getDocs(query(collection(db, 'board'), orderBy('daysCompleted', 'desc'), limit(3)));
     const top = s.docs.map(d => d.data()).filter(u => u.displayName);
     set(top.length ? [1, 0, 2].filter(i => top[i]).map(i => { 
@@ -337,7 +373,6 @@ const vGuide = () => `<h2>The map of the mountain</h2><div class="phs">${phases.
   <h2>Rules of the climb</h2><div class="stack">${rules.map(r => { const [t, d] = r.split('|'); return `<div class="st"><b>${t}</b><p class="muted">${d}</p></div>`; }).join('')}</div>
   <h2>If the plan slips</h2><div class="stack">${faqs.map(([q, a]) => `<details class="st"><summary>${q}</summary><p class="muted">${a}</p></details>`).join('')}</div>`;
 
-// NAYA: Professional Content for Pages
 const vAbout = () => `<div class="doc-page fade-in">
   <h2>About Sprint45</h2>
   <p>Sprint45 is a premium, story-driven study planner designed specifically for CBSE Class 10 students. We believe that preparing for board exams shouldn't feel like a chaotic burden, but rather an epic, structured journey.</p>
@@ -389,7 +424,6 @@ async function loadAdmin() {
 
 const V = { journey: vJourney, chapters: vChapters, stats: vStats, board: vBoard, guide: vGuide, about: vAbout, privacy: vPrivacy, terms: vTerms, admin: vAdmin };
 function render(anim) {
-  // 🔥 BULLETPROOF GLOBAL LOCK
   const isLocked = (ACTIVE_DAY === 0);
   
   if (isLocked && !['journey', 'about', 'privacy', 'terms'].includes(tab)) {
@@ -398,7 +432,6 @@ function render(anim) {
 
   document.querySelectorAll('#tabs button').forEach(b => {
     b.classList.toggle('on', b.dataset.tab === tab);
-    // Agar lock hai, toh Journey ke alawa saare tabs hide kardo
     if (isLocked && b.dataset.tab !== 'journey') {
       b.hidden = true;
     } else {
@@ -414,7 +447,6 @@ function render(anim) {
   hud();
 }
 function go(t) {
-  // 🔥 GLOBAL LOCK CHECK
   if (ACTIVE_DAY === 0 && !['journey', 'about', 'privacy', 'terms'].includes(t)) {
     toast("The mountain is locked until Dec 15, 2026.");
     return;
@@ -483,7 +515,10 @@ sheet.addEventListener('click', e => {
   const q = e.target.closest('[data-q]'), s = e.target.closest('[data-sel]');
   if (q) tickQ(sel, q.dataset.q, q);
   else if (s) { sfx.tap(); openSheet(+s.dataset.sel, true); }
-  else if (e.target.closest('[data-focus]')) focus();
+  else if (e.target.closest('[data-focus]')) {
+    if (sel > ACTIVE_DAY) { sfx.tap(); toast("Focus timer unlocks tomorrow!"); return; }
+    focus();
+  }
   else if (e.target.closest('[data-close]')) closeSheet();
 });
 scrim.onclick = closeSheet;
