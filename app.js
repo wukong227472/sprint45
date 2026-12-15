@@ -5,24 +5,24 @@ import { subjects, days, weeks, phases, rules, faqs, levels, badgesData } from '
 import { STORY, LORE, QUOTES, scene } from './story.js';
 
 const ADMIN = 'wukong227472@gmail.com';
-const VAPID = 'BOJ6j0aJ-qouK7w94Tv3pRo3NE3nFHnFvgVbHdJdCr4Q3JwkRoqwXvPahFUJ_YT7xuTSFFV45GI9cqwJktGByc8'; // <-- Yahan apni key daalo
-const TABS = ['journey', 'chapters', 'stats', 'board', 'guide', 'about', 'privacy', 'terms'];
+const VAPID = 'BOJ6j0aJ-qouK7w94Tv3pRo3NE3nFHnFvgVbHdJdCr4Q3JwkRoqwXvPahFUJ_YT7xuTSFFV45GI9cqwJktGByc8';
+const TABS = ['journey', 'chapters', 'stats', 'board', 'guide'];
 const THEMES = ['dusk', 'light', 'cyber', 'nord', 'amoled'];
 
-// 🚀 DATE LOCK SYSTEM (15 DEC 2026 to 30 JAN 2027)
-const START_DATE = new Date('2026-12-15T00:00:00').getTime();
-const END_DATE = new Date('2027-01-30T23:59:59').getTime();
+// 🚀 DATE LOCK SYSTEM (16 DEC 2026 to 31 JAN 2027)
+const START_DATE = new Date('2026-12-16T00:00:00').getTime();
+const END_DATE = new Date('2027-01-31T23:59:59').getTime();
 
 function getActiveDay() {
   const now = Date.now();
-  if (now < START_DATE) return 0;   // locked before Dec 15
-  if (now > END_DATE) return 45;    // everything open after Jan 30
+  if (now < START_DATE) return 0;   // locked before Dec 16
+  if (now > END_DATE) return 45;    // everything open after Jan 31
   return Math.min(45, Math.floor((now - START_DATE) / 864e5) + 1);
 }
-let ACTIVE_DAY = getActiveDay(); // today's day number. Updated at midnight by dayTick()
+let ACTIVE_DAY = getActiveDay();
 // Tomorrow's day is visible so students can plan ahead, but its quests stay locked until that day arrives.
 const peekDay = () => ACTIVE_DAY > 0 && ACTIVE_DAY < 45 ? ACTIVE_DAY + 1 : 0;
-const dateOf = n => new Date(2026, 11, 14 + n).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+const dateOf = n => new Date(START_DATE + (n - 1) * 864e5).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 
 const REALMS = [
   ['🏕️', 'Base Camp', 'Pack light and think big. Every legend starts at the foot of the mountain.'],
@@ -263,7 +263,7 @@ function closeSheet() { sheet.classList.remove('open'); scrim.classList.remove('
 
 /* ---------- views ---------- */
 function say() {
-  if (ACTIVE_DAY === 0) return "The mountain is sleeping. Return on December 15th, 2026 to light the first star.";
+  if (ACTIVE_DAY === 0) return "The mountain is sleeping. Return on December 16th, 2026 to light the first star.";
   const f = front(), n = raw(), s = streakNow(), i = realmOf(Math.min(f, 45));
   if (f > 45) return `You did it, ${n}. The Lantern is whole and the Haze is gone. I have never glowed this bright.`;
   if (hazy()) return `The Haze crept in while you were away, ${n}. One quest pushes it back. Just one.`;
@@ -280,7 +280,7 @@ function vJourney() {
     return `<div class="lock-screen" style="display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:60vh; text-align:center;">
       <div style="font-size:6rem; margin-bottom:20px; animation: pulse 2s infinite;">🔒</div>
       <h2 style="font-size:2.5rem; margin-bottom:10px;">The Mountain is locked.</h2>
-      <p class="muted" style="font-size:1.2rem; margin-bottom:20px;">The Sprint45 journey begins on <strong>December 15th, 2026</strong>.</p>
+      <p class="muted" style="font-size:1.2rem; margin-bottom:20px;">The Sprint45 journey begins on <strong>December 16th, 2026</strong>.</p>
       <div style="padding:12px 24px; border-radius:99px; border:1px dashed var(--acc); color:var(--acc); font-weight:800; font-size:1.2rem;">${diff <= 1 ? 'Starts tomorrow' : `Starts in ${diff} days`}</div>
     </div>`;
   }
@@ -328,7 +328,6 @@ const vBoard = () => `<h2 class="center">Summit leaders</h2><p class="muted cent
 async function loadBoard() {
   const set = h => { const el = $('#pod'); if (el) el.innerHTML = h; };
   try {
-    // 🔥 FIX: Leaderboard is now sorted by daysCompleted!
     const s = await getDocs(query(collection(db, 'board'), orderBy('daysCompleted', 'desc'), limit(3)));
     const top = s.docs.map(d => d.data()).filter(u => u.displayName);
     set(top.length ? [1, 0, 2].filter(i => top[i]).map(i => { 
@@ -345,47 +344,6 @@ const vGuide = () => `<h2>The map of the mountain</h2><div class="phs">${phases.
   <h2>Rules of the climb</h2><div class="stack">${rules.map(r => { const [t, d] = r.split('|'); return `<div class="st"><b>${t}</b><p class="muted">${d}</p></div>`; }).join('')}</div>
   <h2>If the plan slips</h2><div class="stack">${faqs.map(([q, a]) => `<details class="st"><summary>${q}</summary><p class="muted">${a}</p></details>`).join('')}</div>`;
 
-// NAYA: Professional Content for Pages
-const vAbout = () => `<div class="doc-page fade-in">
-  <h2>About Sprint45</h2>
-  <p>Sprint45 is a premium, story-driven study planner designed specifically for CBSE Class 10 students. We believe that preparing for board exams shouldn't feel like a chaotic burden, but rather an epic, structured journey.</p>
-  <h3>Our Mission</h3>
-  <p>To help students conquer the 80-chapter syllabus in exactly 45 days through structured daily quests, gamification (XP, Streaks, Realms), and active recall. We transform overwhelming syllabus pressure into a daily, achievable habit.</p>
-  <h3>Why Story-Driven?</h3>
-  <p>Traditional planners are boring and easy to abandon. By turning your preparation into a climb up a mountain (guided by Luma, your spirit companion), we make discipline addictive. Every day you study, you push back "The Haze" of procrastination and relight a star.</p>
-  <h3>Data Privacy First</h3>
-  <p>Your data is strictly yours. We don't sell it, we don't show ads, and we don't share your private chapter notes. Everything is securely stored using Google's Firebase infrastructure and linked only to your Google account.</p>
-  <button class="ic back-btn" data-page="journey">← Back to Journey</button>
-</div>`;
-
-const vPrivacy = () => `<div class="doc-page fade-in">
-  <h2>Privacy Policy</h2>
-  <p>Last updated: December 2026</p>
-  <h3>1. Information We Collect</h3>
-  <p>When you authenticate via Google, we receive your basic profile info (Name, Email, Profile Picture). We also store your study progress (chapters completed, days completed, notes) in Google Firebase.</p>
-  <h3>2. How We Use Your Data</h3>
-  <p>Your email is used solely for account identification. Your name and profile picture appear on the global Leaderboard. Your study data is used purely to calculate your Level, XP, and Streak.</p>
-  <h3>3. What We Do NOT Do</h3>
-  <p>We <strong>do not</strong> sell your data to third parties. We <strong>do not</strong> show advertisements. We <strong>do not</strong> share your private notes with anyone, including other students.</p>
-  <h3>4. Data Deletion</h3>
-  <p>You can reset your progress at any time from the settings menu. If you wish to permanently delete your account and all associated data, you can contact us at wukong227472@gmail.com.</p>
-  <button class="ic back-btn" data-page="journey">← Back to Journey</button>
-</div>`;
-
-const vTerms = () => `<div class="doc-page fade-in">
-  <h2>Terms & Conditions</h2>
-  <p>Last updated: December 2026</p>
-  <h3>1. Acceptance of Terms</h3>
-  <p>By accessing Sprint45, you agree to these terms. This platform is an educational tool designed to assist your self-study, not replace your school or coaching.</p>
-  <h3>2. Educational Disclaimer</h3>
-  <p>While Sprint45 provides a highly optimized plan to cover the syllabus, we do not guarantee specific marks in your board exams. Your success depends entirely on your actual effort and understanding.</p>
-  <h3>3. Fair Usage Policy</h3>
-  <p>You agree not to exploit bugs, use scripts/bots to automate progress, or attempt to manipulate the Leaderboard. The Admin reserves the right to ban any account that violates fair usage or attempts to cheat the system.</p>
-  <h3>4. Service Availability</h3>
-  <p>We strive to keep the platform online 24/7. However, we are not liable for temporary downtime due to Firebase outages. Your progress is saved offline and will sync automatically when you reconnect.</p>
-  <button class="ic back-btn" data-page="journey">← Back to Journey</button>
-</div>`;
-
 const vAdmin = () => `<h2>Admin panel</h2><p class="muted">Ban or unban students.</p><div class="stack" id="al"><div class="luma"></div></div>`;
 async function loadAdmin() {
   const el = $('#al'); if (!el) return;
@@ -395,12 +353,13 @@ async function loadAdmin() {
   } catch { el.innerHTML = '<p class="muted">Couldn’t load users. Check your Firestore rules.</p>'; }
 }
 
-const V = { journey: vJourney, chapters: vChapters, stats: vStats, board: vBoard, guide: vGuide, about: vAbout, privacy: vPrivacy, terms: vTerms, admin: vAdmin };
+const V = { journey: vJourney, chapters: vChapters, stats: vStats, board: vBoard, guide: vGuide, admin: vAdmin };
 function render(anim) {
   // 🔥 BULLETPROOF GLOBAL LOCK
   const isLocked = (ACTIVE_DAY === 0);
-  
-  if (isLocked && !['journey', 'about', 'privacy', 'terms'].includes(tab)) {
+  const isAdm = tab === 'admin' && user?.email === ADMIN;
+
+  if (isLocked && tab !== 'journey' && !isAdm) {
     tab = 'journey';
   }
 
@@ -423,8 +382,9 @@ function render(anim) {
 }
 function go(t) {
   // 🔥 GLOBAL LOCK CHECK
-  if (ACTIVE_DAY === 0 && !['journey', 'about', 'privacy', 'terms'].includes(t)) {
-    toast("The mountain is locked until Dec 15, 2026.");
+  const isAdm = t === 'admin' && user?.email === ADMIN;
+  if (ACTIVE_DAY === 0 && t !== 'journey' && !isAdm) {
+    toast("The mountain is locked until Dec 16, 2026.");
     return;
   }
   tab = t; closeSheet();
@@ -479,7 +439,6 @@ view.addEventListener('click', e => {
   else if (b = c('[data-lantern]')) lantern(b);
   else if (b = c('[data-wa]')) wa();
   else if (b = c('[data-card]')) shareCard();
-  else if (b = c('[data-page]')) { sfx.tap(); go(b.dataset.page); } 
   else if (c('#luma')) {
     sfx.on(); vib(10); const bub = $('.bubble'), l = $('#luma');
     if (bub) typeIn(bub, pick(TAPS));
@@ -596,7 +555,7 @@ const kick = () => { clearTimeout(idleT); idleT = setTimeout(idle, 12000); };
 $('#pal').onclick = () => { $('#pal').hidden = true; };
 kick();
 
-/* ---------- new day, realm entry, footer pages, reset ---------- */
+/* ---------- new day, realm entry, reset ---------- */
 function enterCheck() {
   if (!ACTIVE_DAY) return;
   const r = realmOf(Math.min(front(), 45));
@@ -614,8 +573,6 @@ function dayTick() { // runs every 30s and when the app comes back to the screen
 }
 setInterval(dayTick, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) dayTick(); });
-
-document.querySelector('.foot').addEventListener('click', e => { const b = e.target.closest('[data-page]'); if (b) { sfx.tap(); go(b.dataset.page); } });
 
 $('#rst').onclick = () => { $('#menu').hidden = true; modal({ icon: '♻️', title: 'Reset your progress?', text: 'This clears your days, chapters, quests, XP, streak and relics. Your notes stay. It cannot be undone.', btn: 'Reset', cancel: 1, ok: () => {
   ['days', 'chapters', 'q'].forEach(k => Object.keys(P[k]).forEach(x => { P[k][x] = false; }));
