@@ -15,13 +15,18 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=Young+Serif&display=swap" crossorigin>
 <link rel="stylesheet" href="style.css">
+<style>
+  .foot .flinks a{color:var(--mut);font-weight:600;text-decoration:none;transition:color .2s}
+  .foot .flinks a:hover{color:var(--acc)}
+  .foot .ver{opacity:.7;font-size:.8rem}
+</style>
 <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js" defer crossorigin="anonymous"></script>
 </head>
 <body>
 <div class="sky" aria-hidden="true"><i></i></div>
 <div class="haze" aria-hidden="true"></div>
 
-<!-- NAYA: Cinematic Splash Screen -->
+<!-- Cinematic Splash Screen -->
 <div id="splash">
   <div class="luma big"></div>
   <h1 class="splash-title">Sprint45</h1>
@@ -56,7 +61,6 @@
       <button class="ic" id="shw">💬 Share on WhatsApp</button>
       <button class="ic" id="inst" hidden>📲 Install app</button>
       <button class="ic" id="pdf">📄 Download progress report</button>
-      <!-- Test Mode Removed -->
       <button class="ic" id="adm" hidden>🛠️ Admin panel</button>
       <button class="ic" id="rst" hidden>♻️ Reset my progress</button>
       <button class="ic" id="out">Log out</button>
@@ -76,14 +80,14 @@
     <aside id="sheet" class="sheet" aria-label="Day quests"></aside>
   </div>
 
-  <!-- NAYA: Footer -->
   <footer class="foot">
-    <div class="flinks">
-      <button data-page="about">About Us</button>
-      <button data-page="privacy">Privacy Policy</button>
-      <button data-page="terms">Terms & Conditions</button>
-    </div>
+    <nav class="flinks" aria-label="About and legal">
+      <a href="about.html">About Us</a>
+      <a href="privacy.html">Privacy Policy</a>
+      <a href="terms.html">Terms &amp; Conditions</a>
+    </nav>
     <p>Made by Wukong · <a href="mailto:wukong227472@gmail.com">Contact</a></p>
+    <p class="ver">Version 1.0.0</p>
   </footer>
 </div>
 
