@@ -9,9 +9,9 @@ const VAPID = 'BOJ6j0aJ-qouK7w94Tv3pRo3NE3nFHnFvgVbHdJdCr4Q3JwkRoqwXvPahFUJ_YT7x
 const TABS = ['journey', 'chapters', 'stats', 'board', 'guide'];
 const THEMES = ['dusk', 'light', 'cyber', 'nord', 'amoled'];
 
-// 🚀 DATE LOCK SYSTEM (16 DEC 2026 to 31 JAN 2027)
-const START_DATE = new Date('2026-12-16T00:00:00').getTime();
-const END_DATE = new Date('2027-01-31T23:59:59').getTime();
+// 🚀 DATE LOCK SYSTEM (21 DEC 2026 to 3 FEB 2027)
+const START_DATE = new Date('2026-12-21T00:00:00').getTime();
+const END_DATE = new Date('2027-02-03T23:59:59').getTime();
 
 function getActiveDay() {
   const now = Date.now();
@@ -258,7 +258,7 @@ function after(prev) {
 function tickQ(n, k, el) {
   if (n > ACTIVE_DAY) return toast('Tomorrow’s quests unlock tomorrow. Use today to plan!');
   const d = days[n - 1];
-  if (isBuf(d)) return; // buffer day never ticks
+  if (isBuf(d)) return;
   const qs = quests(d), was = isDone(n), prev = snap();
   el ||= sel === n ? sheet.querySelector(`[data-q="${k}"]`) : null;
   if (was) qs.forEach(([x]) => { if (P.q[n + x] === undefined) P.q[n + x] = true; });
@@ -366,7 +366,7 @@ function closeSheet() { sheet.classList.remove('open'); scrim.classList.remove('
 
 /* ---------- views ---------- */
 function say() {
-  if (ACTIVE_DAY === 0) return "The mountain is sleeping. Return on December 16th, 2026 to light the first star.";
+  if (ACTIVE_DAY === 0) return "The mountain is sleeping. Return on December 21st, 2026 to light the first star.";
   const f = front(), n = raw(), s = streakNow(), i = realmOf(Math.min(f, 45));
   if (f > 45) return `You did it, ${n}. The Lantern is whole and the Haze is gone. I have never glowed this bright.`;
   if (hazy()) return `The Haze crept in while you were away, ${n}. One quest pushes it back. Just one.`;
@@ -385,7 +385,7 @@ function vJourney() {
     return `<div class="lock-screen" style="display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:60vh; text-align:center;">
       <div style="font-size:6rem; margin-bottom:20px; animation: pulse 2s infinite;">🔒</div>
       <h2 style="font-size:2.5rem; margin-bottom:10px;">The Mountain is locked.</h2>
-      <p class="muted" style="font-size:1.2rem; margin-bottom:20px;">The Sprint45 journey begins on <strong>December 16th, 2026</strong>.</p>
+      <p class="muted" style="font-size:1.2rem; margin-bottom:20px;">The Sprint45 journey begins on <strong>December 21st, 2026</strong>.</p>
       <div style="padding:12px 24px; border-radius:99px; border:1px dashed var(--acc); color:var(--acc); font-weight:800; font-size:1.2rem;">${diff <= 1 ? 'Starts tomorrow' : `Starts in ${diff} days`}</div>
     </div>`;
   }
@@ -483,7 +483,7 @@ function render(anim) {
 }
 function go(t) {
   const isAdm = t === 'admin' && user?.email === ADMIN;
-  if (ACTIVE_DAY === 0 && t !== 'journey' && !isAdm) { toast("The mountain is locked until Dec 16, 2026."); return; }
+  if (ACTIVE_DAY === 0 && t !== 'journey' && !isAdm) { toast("The mountain is locked until Dec 21, 2026."); return; }
   tab = t; closeSheet();
   document.body.classList.toggle('jy', t === 'journey');
   render(true);
@@ -529,7 +529,7 @@ async function push(ask) {
 /* ---------- focus timer (pause / resume) ---------- */
 function focus() {
   let remaining = 25 * 60 * 1000;
-  let state = 'idle'; // idle | running | paused
+  let state = 'idle';
   let endAt = 0;
   let interval = null;
   const fmt = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
@@ -628,7 +628,7 @@ document.addEventListener('pointercancel', cancelHold);
 
 sheet.addEventListener('click', e => {
   const q = e.target.closest('[data-q]'), s = e.target.closest('[data-sel]');
-  if (q) return; // handled by hold
+  if (q) return;
   if (s) { sfx.tap(); openSheet(+s.dataset.sel, true); }
   else if (e.target.closest('[data-focus]')) focus();
   else if (e.target.closest('[data-close]')) closeSheet();
