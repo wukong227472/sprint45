@@ -217,3 +217,19 @@ details.st summary{cursor:pointer;font-weight:600}
 .q.lockq .tick{border-style:dashed}
 .q.lockq .tick::after{content:"🔒";font-size:.7rem;transform:scale(1)}
 @media(max-width:959px){.foot{padding-bottom:calc(96px + env(safe-area-inset-bottom))}}
+/* ===== buffer days, hold-to-complete, footer links ===== */
+.node.buf{background:transparent;border:2px dashed var(--mu);color:var(--mu);font-size:1.5rem;opacity:.75}
+.node.buf:hover{opacity:1}
+.bufbox{text-align:center;font:400 1.8rem var(--f1);color:var(--acc);margin:10px 0 4px}
+
+/* hold-to-complete */
+.q{position:relative;overflow:hidden}
+.q .hfill{position:absolute;inset:0;background:linear-gradient(90deg,var(--acc),var(--ok));opacity:.28;transform-origin:left center;transform:scaleX(0);pointer-events:none;z-index:0;border-radius:inherit}
+.q > *{position:relative;z-index:1}
+.q.holding{border-color:var(--acc)}
+.holdhint{font-size:.76rem;color:var(--mut);text-align:center;margin:-2px 0 10px;opacity:.85}
+
+/* footer links */
+.foot .flinks a{color:var(--mut);font-weight:600;text-decoration:none;transition:color .2s}
+.foot .flinks a:hover{color:var(--acc)}
+.foot .ver{opacity:.7;font-size:.8rem}
