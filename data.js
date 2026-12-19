@@ -8,93 +8,129 @@ export const subjects = {
   "English: Footprints Without Feet": L("A Triumph of Surgery|The Thief’s Story|The Midnight Visitor|A Question of Trust|Footprints Without Feet|The Making of a Scientist|The Necklace|Bholi|The Book That Saved the Earth")
 };
 
+// Each day: q1 = Slot 1, q2 = Slot 2. Empty slot = not shown. Day with both empty = buffer/rest day.
 export const days = [
-  "Maths: Real Numbers|History: Rise of Nationalism in Europe, Part 1|A Letter to God|Real Numbers NCERT 100% + 10 extra Q",
-  "Science: Chemical Reactions and Equations|History: Nationalism in Europe, Part 2|Dust of Snow + Fire and Ice|NCERT Q + balance 15 equations",
-  "Maths: Polynomials|History: Nationalism in India, Part 1|Nelson Mandela|Polynomials NCERT 100% + 10 extra Q",
-  "Science: Acids, Bases and Salts|History: Nationalism in India, Part 2|A Tiger in the Zoo|NCERT Q + pH and salts notes",
-  "Maths: Pair of Linear Equations, Part 1|History: The Making of a Global World|His First Flight|First half of NCERT done",
-  "Science: Metals and Non-Metals|History: The Age of Industrialisation|Black Aeroplane|NCERT Q + reactivity series",
-  "Maths: Pair of Linear Equations, Part 2|History: Print Culture and the Modern World|How to Tell Wild Animals + The Ball Poem|NCERT 100% + 10 extra Q. History 5/5 done",
-  "Science: Carbon and Its Compounds, Part 1|Geography: Resources and Development|From the Diary of Anne Frank|Carbon Part 1 notes + NCERT Q",
-  "Maths: Quadratic Equations, Part 1|Geography: Forest and Wildlife Resources|Amanda!|Factorisation + formula method questions",
-  "Science: Carbon and Its Compounds, Part 2|Geography: Water Resources|A Baker from Goa + Coorg|Carbon NCERT done. Chemistry 4/4",
-  "Maths: Quadratic Equations, Part 2|Geography: Agriculture, Part 1|Tea from Assam + The Trees|Quadratic NCERT 100% + 10 extra Q",
-  "Science: Life Processes, Part 1|Geography: Agriculture, Part 2|Mijbil the Otter|Nutrition + respiration diagrams",
-  "Maths: Arithmetic Progressions|Geography: Minerals and Energy Resources|Fog + Madam Rides the Bus|AP NCERT 100% + 10 extra Q",
-  "Science: Life Processes, Part 2|Geography: Manufacturing Industries|The Tale of Custard the Dragon + For Anne Gregory|Life Processes done + 20 min Chemistry quick check",
-  "Maths: Triangles, Part 1|Geography: Lifelines of National Economy|The Sermon at Benares|Similarity basics. Geography 7/7 done",
-  "Science: Control and Coordination|Civics: Power-Sharing|The Proposal|Diagrams + NCERT Q. First Flight 22/22 done",
-  "Maths: Triangles, Part 2|Civics: Federalism|A Triumph of Surgery|Triangles NCERT 100% + 10 extra Q",
-  "Science: How do Organisms Reproduce|Civics: Gender, Religion and Caste|The Thief’s Story|Reproduction diagrams + NCERT Q",
-  "Maths: Coordinate Geometry|Civics: Political Parties|The Midnight Visitor|NCERT 100% + 10 extra Q",
-  "Science: Heredity|Civics: Outcomes of Democracy|A Question of Trust|Biology 4/4 and Civics 5/5 done",
-  "Maths: Introduction to Trigonometry, Part 1|Economics: Development|Footprints Without Feet|Ratios + values table",
-  "Science: Light, Part 1 (reflection, mirrors)|Economics: Sectors of the Indian Economy|The Making of a Scientist|Ray diagrams + mirror formula",
-  "Maths: Introduction to Trigonometry, Part 2 (identities)|Economics: Money and Credit|The Necklace|Trigonometry NCERT 100% + 10 extra Q",
-  "Science: Light, Part 2 (refraction, lenses)|Economics: Globalisation and the Indian Economy|Bholi|10 lens and mirror numericals",
-  "Maths: Some Applications of Trigonometry|Economics: Consumer Rights|The Book That Saved the Earth|NCERT 100%. SST 22/22 and English 31/31 done",
-  "Science: Human Eye and Colourful World|SST revision: History Ch 1–3 + timeline|First Flight prose recap 1|NCERT Q + 5 important answers per subject",
-  "Maths: Circles|SST revision: History Ch 4–5 + Geography Ch 1–3|First Flight prose recap 2|Circles NCERT 100% + 10 extra Q",
-  "Science: Electricity, Part 1|SST revision: Geography Ch 4–7 + maps|First Flight prose recap 3|Current, resistance and Ohm’s law numericals",
-  "Maths: Areas Related to Circles|Civics recap: all 5 chapters|First Flight poems recap (theme + devices)|NCERT 100% + 10 extra Q. Month check: 75/80 done",
-  "Science: Electricity, Part 2 + numericals|Economics recap: all 5 chapters|Footprints recap 1|Electricity NCERT done. Science 11/13",
-  "Maths: Surface Areas and Volumes, Part 1|Test 1: History + Geography, then correct|Footprints recap 2|SA&V Part 1 questions. Note test mistakes",
-  "Science: Magnetic Effect of Electric Current|Test 2: Civics + Economics, then correct|Reading + Grammar test|Magnetic Effect NCERT done",
-  "Maths: Surface Areas and Volumes, Part 2|Map practice: History + Geography|Writing test: formal letter + analytical paragraph|SA&V NCERT 100% + 10 extra Q",
-  "Maths: Statistics + Science: Our Environment (light)|Fix weak SST chapters|Literature test: extracts + short answers|Statistics NCERT 100%. Science 13/13",
-  "Maths: Probability + Science: Electricity and Magnetic numericals (1 hr)|SST flashcards: dates and definitions|Error correction from tests|Probability NCERT 100%. Maths 14/14. Syllabus complete",
-  "Maths: Algebra batch + Science: Chemistry PYQs and equations|History + Geography flashcards|Formal letter practice|30 mixed Maths Q + 10 Chemistry PYQs",
-  "Maths: Geometry batch + Science: Biology diagrams and PYQs|Geography maps|Analytical paragraph practice|30 mixed Maths Q + all Biology diagrams drawn once",
-  "Maths: Mensuration, Statistics and Probability batch + Science: Physics numericals|Civics + Economics definitions|Unseen reading passage|Formula sheet ready + 15 Physics numericals",
-  "Maths: Full paper (3 hr) + error analysis. Science: weak chapters only|SST light recap (1 hr)|Grammar practice|Maths paper score + errors in notebook",
-  "Science: Full paper (3 hr) + correction. Backlog: pending NCERT and CBSE Q|Leftover SST|Leftover English|Science paper score. Checklist round 1 at 100%",
-  "Maths: Sample paper (3 hr, timer on) + Error Notebook re-solve + formula sheet|||1 full paper + all errors corrected",
-  "Science: Sample paper + Biology diagrams + Chemistry equations + Physics numericals|||1 full paper + diagrams and equations recap",
-  "SST: Sample paper + map practice + History dates + Civics and Economics definitions|||1 full paper + maps done",
-  "English: Sample paper (Reading, Writing, Grammar, Literature) + poem themes|||1 full paper + writing format check",
-  "Weak topics: top 5 chapters from the Error Notebook + quick formulas, dates and definitions recap|||Weak chapters cleared. Light day, sleep early"
-].map((r, i) => { const [a, s, e, t] = r.split('|'); return { n: i + 1, a, s, e, t }; });
+  { n:1, q1:"The Rise Of Nationalism In Europe", q2:"A Letter To God + Nelson Mandela" },
+  { n:2, q1:"Nationalism In India – 1", q2:"His First Flight + Black Aeroplane" },
+  { n:3, q1:"Nationalism In India – 2", q2:"From The Diary Of Anne Frank + A Baker From Goa" },
+  { n:4, q1:"The Making Of A Global World", q2:"Coorg + Tea from Assam" },
+  { n:5, q1:"Print Culture And The Modern World", q2:"Mijbil The Otter + Madam Rides The Bus" },
+  { n:6, q1:"Our Environment", q2:"The Sermon At Benares + The Proposal" },
+  { n:7, q1:"", q2:"", note:"Buffer day — rest and revise." },
+  { n:8, q1:"Chemical Reactions & Equations", q2:"Real Numbers + Polynomials" },
+  { n:9, q1:"Acids, Bases & Salts", q2:"Pair Of Linear Equations In Two Variables + Quadratic Equations" },
+  { n:10, q1:"Metals And Non Metals – 1", q2:"Probability + Statistics" },
+  { n:11, q1:"Metals And Non Metals – 2", q2:"Coordinate Geometry + Arithmetic Progressions" },
+  { n:12, q1:"Carbon And Its Compounds – 1", q2:"Circles + Areas Related To Circles" },
+  { n:13, q1:"Carbon And Its Compounds – 2", q2:"Surface Areas & Volumes" },
+  { n:14, q1:"", q2:"", note:"Buffer day — rest and revise." },
+  { n:15, q1:"Light – Reflection & Refraction – 1", q2:"Life Processes – 1" },
+  { n:16, q1:"Light – Reflection & Refraction – 2", q2:"Life Processes – 2" },
+  { n:17, q1:"Human Eye And Colourful World", q2:"Control And Coordination" },
+  { n:18, q1:"Electricity – 1", q2:"How Do Organisms Reproduce – 1" },
+  { n:19, q1:"Electricity – 2", q2:"How Do Organisms Reproduce – 2" },
+  { n:20, q1:"Magnetic Effect Of Electric Current", q2:"Heredity" },
+  { n:21, q1:"", q2:"", note:"Buffer day — rest and revise." },
+  { n:22, q1:"Power Sharing", q2:"Development" },
+  { n:23, q1:"Federalism", q2:"Sectors Of The Indian Economy" },
+  { n:24, q1:"Gender, Religion And Caste", q2:"Money And Credit" },
+  { n:25, q1:"Political Parties", q2:"Globalisation And The Indian Economy" },
+  { n:26, q1:"Outcomes Of Democracy", q2:"Triangles – 1" },
+  { n:27, q1:"Triangles – 2", q2:"Triangles – 3" },
+  { n:28, q1:"", q2:"", note:"Buffer day — rest and revise." },
+  { n:29, q1:"Resources And Development", q2:"Dust Of Snow + Fire And Ice" },
+  { n:30, q1:"Forest And Wildlife Resources", q2:"A Tiger In The Zoo + How To Tell Wild Animals" },
+  { n:31, q1:"Water Resources", q2:"The Ball Poem + Amanda" },
+  { n:32, q1:"Agriculture", q2:"The Trees + Fog" },
+  { n:33, q1:"Minerals And Energy Resources", q2:"The Tale Of Custard The Dragon" },
+  { n:34, q1:"Manufacturing Industries", q2:"For Anne Gregory" },
+  { n:35, q1:"Lifelines Of National Economy", q2:"", note:"Slot 2 is a rest slot." },
+  { n:36, q1:"Introduction To Trigonometry – 1", q2:"A Triumph Of Surgery + The Thief’s Story" },
+  { n:37, q1:"Introduction To Trigonometry – 2", q2:"The Midnight Visitor + A Question Of Trust" },
+  { n:38, q1:"Introduction To Trigonometry – 3", q2:"Footprints Without Feet + The Making Of A Scientist" },
+  { n:39, q1:"Some Applications Of Trigonometry – 1", q2:"The Necklace + Bholi" },
+  { n:40, q1:"Some Applications Of Trigonometry – 2", q2:"The Book That Saved The Earth" },
+  { n:41, q1:"Hindi 25% Syllabus", q2:"" },
+  { n:42, q1:"Hindi 50% Syllabus", q2:"" },
+  { n:43, q1:"Hindi 75% Syllabus", q2:"" },
+  { n:44, q1:"Hindi 100% Syllabus", q2:"" },
+  { n:45, q1:"Hindi Complete Revision", q2:"" }
+];
 
 export const weeks = [
-  { from: 1, to: 7, t: "Foundation", g: "Maths 3, Science 3, History 5/5, First Flight 9/22" },
-  { from: 8, to: 14, t: "Algebra, Chemistry and Geography", g: "Maths 5/14, Science 5/13, Geography 6/7, First Flight 20/22" },
-  { from: 15, to: 21, t: "Geometry, Biology and Civics", g: "Maths 7/14, Science 8/13, SST 18/22, First Flight 22/22, Footprints 5/9" },
-  { from: 22, to: 28, t: "Trigonometry, Light and Economics", g: "Maths 10/14, Science 10/13, SST 22/22 and English 31/31 on Day 25" },
-  { from: 29, to: 35, t: "Syllabus Closure and Tests", g: "Maths 14/14, Science 13/13, 2 SST tests, 3 English tests" },
-  { from: 36, to: 40, t: "Batch Practice and Full Papers", g: "3 Maths batches, 3 Science batches, 2 full papers, backlog cleared" },
-  { from: 41, to: 45, t: "Final Revision", g: "4 sample papers, Error Notebook, weak topics only" }
+  { from:1, to:7, t:"History & First Flight prose", g:"History 1–5, First Flight prose, Our Environment. Buffer day 7." },
+  { from:8, to:14, t:"Chemistry & Maths", g:"Chemistry 1–4, Maths from Real Numbers to Surface Areas. Buffer day 14." },
+  { from:15, to:21, t:"Physics & Biology", g:"Physics 1–5, Biology 1–4. Buffer day 21." },
+  { from:22, to:28, t:"Civics, Economics & Triangles", g:"Civics 1–5, Economics 1–4, Triangles 1–3. Buffer day 28." },
+  { from:29, to:35, t:"Geography & Poems", g:"Geography 1–7, First Flight poems. Day 35 slot 2 is rest." },
+  { from:36, to:40, t:"Trigonometry & Footprints", g:"Applications of Trigonometry, Footprints Without Feet 1–9." },
+  { from:41, to:45, t:"Hindi final revision", g:"Hindi 25% → 100% and complete revision." }
 ];
 
 export const phases = [
-  { t: "Build", from: 1, to: 35, d: "New chapters every day with same-day NCERT practice. SST and English finish by Day 25, then get revised." },
-  { t: "Practice", from: 36, to: 40, d: "Batch practice, full Maths and Science papers, and clearing the backlog." },
-  { t: "Revise", from: 41, to: 45, d: "Sample papers, mistakes and weak topics only. Nothing new." }
+  { t:"Foundation", from:1, to:14, d:"History, First Flight prose, Chemistry and core Maths. Buffer days at 7 and 14." },
+  { t:"Build", from:15, to:35, d:"Physics, Biology, Civics, Economics, Geography, Triangles and Poems. Buffer days at 21 and 28." },
+  { t:"Close", from:36, to:45, d:"Trigonometry, Footprints Without Feet, then Hindi final revision." }
 ];
 
 export const rules = [
-  "Practise the same day|Maths: full NCERT plus 10 extra questions. Science: NCERT questions. SST and English: notes plus 3 to 5 important questions.",
-  "30 minutes of English writing daily|Rotate formal letter, analytical paragraph, unseen passage and grammar.",
-  "Keep an Error Notebook|Write the correct solution for every Maths and Science question you get wrong. You revise it on Days 41 to 45.",
-  "Time budget|Maths or Science 3 hours, SST 1.5 hours, English literature 1 hour plus 30 minutes of writing.",
-  "10-minute night recap|Review today, then read tomorrow’s target."
+  "Two slots a day|Finish both slots with same-day NCERT practice.",
+  "Buffer days|Days 7, 14, 21 and 28 are rest days. No new chapters — revise or clear backlog.",
+  "Chapter note|Write formulas, mistakes and key points in each chapter’s note in the Chapter Vault.",
+  "Time budget|Maths/Science ~3 hours, SST ~1.5 hours, English ~1 hour.",
+  "10-minute night recap|Review today, then peek at tomorrow’s plan."
 ];
 
 export const faqs = [
-  ["What if I miss a day?", "Merge that day’s SST or English revision into the next day. Never skip Maths or Science."],
-  ["What if a Maths chapter isn’t finished?", "Finish it first thing next morning, then start the new chapter."],
-  ["When is the backlog day?", "Day 40. Clear pending NCERT, CBSE questions and unchecked items."],
-  ["What about Hindi?", "It isn’t in this plan. If time is left on Day 40 or 45, revise the short Sparsh chapters or grammar."],
-  ["How do levels work?", "Every 10 chapters you complete raises your level, from Beginner at Level 1 to Conqueror at Level 9."]
+  ["What is a buffer day?", "Days 7, 14, 21 and 28 have no new chapters. They are rest days — no ticking, no counting. Use them to revise or catch up."],
+  ["What happens on Days 41–45?", "Hindi final revision. These five days cover 25% → 100% of the Hindi syllabus and a complete revision."],
+  ["Which chapters are not in the daily plan?", "The Age of Industrialisation (History) and Consumer Rights (Economics) are in the Chapter Vault but not scheduled in the daily slots. Study and tick them from the vault."],
+  ["How do I complete a quest?", "Hold the quest for about half a second until the bar fills. A quick tap does not complete it."],
+  ["How do levels work?", "Every 10 chapters completed raises your level, from Beginner to Conqueror."]
 ];
 
 export const levels = L("Beginner|Learner|Achiever|Scholar|Expert|Master|Champion|Legend|Conqueror");
 
 export const badgesData = [
-  { id: 'first', icon: '🌱', name: 'First Step', desc: 'Complete your first chapter' },
-  { id: 'math_master', icon: '🧮', name: 'Math Wizard', desc: 'Complete all Maths chapters' },
-  { id: 'sci_master', icon: '🔬', name: 'Mad Scientist', desc: 'Complete all Science chapters' },
-  { id: 'streak_7', icon: '🔥', name: 'On Fire', desc: 'Maintain a 7-day streak' },
-  { id: 'streak_30', icon: '⚡', name: 'Unstoppable', desc: 'Maintain a 30-day streak' },
-  { id: 'finish_45', icon: '👑', name: 'The Conqueror', desc: 'Complete all 45 days' }
+  // Core
+  { id:'first', icon:'🌱', name:'First Step', desc:'Complete your first chapter' },
+  { id:'math_master', icon:'🧮', name:'Math Wizard', desc:'Complete all Maths chapters' },
+  { id:'sci_master', icon:'🔬', name:'Mad Scientist', desc:'Complete all Science chapters' },
+  { id:'streak_7', icon:'🔥', name:'On Fire', desc:'Maintain a 7-day streak' },
+  { id:'streak_30', icon:'⚡', name:'Unstoppable', desc:'Maintain a 30-day streak' },
+  { id:'finish_45', icon:'👑', name:'The Conqueror', desc:'Complete the entire plan' },
+  // Moved from app.js
+  { id:'scribe', icon:'📝', name:'Scribe', desc:'Write your first chapter note' },
+  { id:'focus5', icon:'⏳', name:'Deep Diver', desc:'Finish 5 focus sessions' },
+  // 30 new
+  { id:'streak_3', icon:'🌟', name:'Spark', desc:'Maintain a 3-day streak' },
+  { id:'streak_14', icon:'🏹', name:'Fortnight', desc:'Maintain a 14-day streak' },
+  { id:'streak_21', icon:'🎯', name:'Three Weeks', desc:'Maintain a 21-day streak' },
+  { id:'streak_45', icon:'💎', name:'Unbroken', desc:'Maintain a 45-day streak' },
+  { id:'sst_master', icon:'📚', name:'Historian', desc:'Complete all Social Science chapters' },
+  { id:'eng_master', icon:'📖', name:'Bookworm', desc:'Complete all English chapters' },
+  { id:'math_half', icon:'🧠', name:'Halfway Helix', desc:'7 Maths chapters done' },
+  { id:'sci_half', icon:'⚗️', name:'Lab Rat', desc:'7 Science chapters done' },
+  { id:'focus1', icon:'⏱️', name:'First Spark', desc:'Finish 1 focus session' },
+  { id:'focus10', icon:'🧘', name:'Focused Ten', desc:'Finish 10 focus sessions' },
+  { id:'focus15', icon:'🔥', name:'Deep Work', desc:'Finish 15 focus sessions' },
+  { id:'focus20', icon:'🏛️', name:'Mind Palace', desc:'Finish 20 focus sessions' },
+  { id:'focus30', icon:'🧙', name:'Zen Master', desc:'Finish 30 focus sessions' },
+  { id:'lantern_7', icon:'🏮', name:'Week of Light', desc:'Claim 7 daily lanterns' },
+  { id:'lantern_30', icon:'🎆', name:'Star Collector', desc:'Claim 30 daily lanterns' },
+  { id:'notes_5', icon:'✏️', name:'Journalist', desc:'Write 5 chapter notes' },
+  { id:'notes_10', icon:'📔', name:'Archivist', desc:'Write 10 chapter notes' },
+  { id:'notes_25', icon:'📚', name:'Librarian', desc:'Write 25 chapter notes' },
+  { id:'ch20', icon:'🥉', name:'Quarter Way', desc:'20 chapters completed' },
+  { id:'ch40', icon:'🥈', name:'Halfway', desc:'40 chapters completed' },
+  { id:'ch60', icon:'🥇', name:'Almost There', desc:'60 chapters completed' },
+  { id:'day10', icon:'📅', name:'First Ten', desc:'10 days cleared' },
+  { id:'day20', icon:'📆', name:'Double Ten', desc:'20 days cleared' },
+  { id:'day30', icon:'🗓️', name:'Thirty Strong', desc:'30 days cleared' },
+  { id:'day40', icon:'🏁', name:'Final Stretch', desc:'40 days cleared' },
+  { id:'early_bird', icon:'🌅', name:'Dawn Patrol', desc:'Complete a quest before 7 AM' },
+  { id:'night_owl', icon:'🦉', name:'Midnight Scholar', desc:'Complete a quest after 11 PM' },
+  { id:'weekend_warrior', icon:'🏋️', name:'Weekend Warrior', desc:'Tick a quest on Saturday and Sunday' },
+  { id:'level_5', icon:'🎓', name:'Expert', desc:'Reach level 5' },
+  { id:'all_subjects', icon:'🌟', name:'Polymath', desc:'One chapter in every subject' }
 ];
