@@ -15,14 +15,18 @@ const END_DATE = new Date('2027-01-31T23:59:59').getTime();
 
 function getActiveDay() {
   const now = Date.now();
-  if (now < START_DATE) return 0;   // locked before Dec 16
-  if (now > END_DATE) return 45;    // everything open after Jan 31
+  if (now < START_DATE) return 0;
+  if (now > END_DATE) return 45;
   return Math.min(45, Math.floor((now - START_DATE) / 864e5) + 1);
 }
 let ACTIVE_DAY = getActiveDay();
-// Tomorrow's day is visible so students can plan ahead, but its quests stay locked until that day arrives.
 const peekDay = () => ACTIVE_DAY > 0 && ACTIVE_DAY < 45 ? ACTIVE_DAY + 1 : 0;
 const dateOf = n => new Date(START_DATE + (n - 1) * 864e5).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+
+const isBuf = d => !d.q1 && !d.q2;
+const countDays = days.filter(d => !isBuf(d)).length; // 41
+
+const TARGET = "Read the chapters, do NCERT questions, and revise your notes.";
 
 const REALMS = [
   ['🏕️', 'Base Camp', 'Pack light and think big. Every legend starts at the foot of the mountain.'],
@@ -37,10 +41,7 @@ const CHEERS = ['Brilliant!', 'Locked in!', 'Nice one!', 'Unstoppable!', 'Clean 
 const TAPS = ['Hehe, that tickles!', 'I believe in you. Keep climbing.', 'Water break? Then back to the mountain.', 'You plus me plus 45 days. Unstoppable.', 'Every quest you clear makes me glow.'];
 
 const RELICS = [...badgesData,
-  ...REALMS.map((r, i) => ({ id: 'realm' + i, icon: r[0], name: r[1] + ' Keeper', desc: 'Clear every day in ' + r[1] })),
-  { id: 'scribe', icon: '📝', name: 'Scribe', desc: 'Write your first chapter note' },
-  { id: 'focus5', icon: '⏳', name: 'Deep Diver', desc: 'Finish 5 focus sessions' }];
-const relicOK = id => ({ first: chN() >= 1, math_master: subjects.Maths.every(c => P.chapters[c]), sci_master: subjects.Science.every(c => P.chapters[c]), streak_7: P.streak >= 7, streak_30: P.streak >= 30, finish_45: dn() === 45, scribe: Object.values(P.notes).some(Boolean), focus5: (P.focus || 0) >= 125 }[id] ?? (id.startsWith('realm') && realmDone(+id.slice(5))));
+  ...REALMS.map((r, i) => ({ id: 'realm' + i, icon: r[0], name: r[1] + ' Keeper', desc: 'Clear every day in ' + r[1] }))];
 
 /* ---------- helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -54,35 +55,82 @@ const bar = (k, t) => `<div class="bar"><i style="width:${t ? Math.round(k / t *
 
 /* ---------- state ---------- */
 let user = null, tab = 'journey', sel = 0, canSave = false, timer;
-const fresh = () => ({ chapters: {}, days: {}, notes: {}, q: {}, streak: 0, lastActive: null, streakFreeze: 2, badges: [], intro: false, lantern: null, bonus: 0, focus: 0 });
+const fresh = () => ({ chapters: {}, days: {}, notes: {}, q: {}, streak: 0, lastActive: null, streakFreeze: 2, badges: [], intro: false, lantern: null, bonus: 0, focus: 0, lanternCount: 0, earlyBird: false, nightOwl: false, satDone: false, sunDone: false });
 let P = fresh();
 
 const isDone = n => !!P.days['day' + n];
 const dn = () => days.filter(d => isDone(d.n)).length;
 const front = () => {
-  const gameNext = days.find(d => !isDone(d.n))?.n ?? 46;
-  return Math.min(gameNext, ACTIVE_DAY > 0 ? ACTIVE_DAY : 0); 
+  const gameNext = days.find(d => !isBuf(d) && !isDone(d.n))?.n ?? 46;
+  return Math.min(gameNext, ACTIVE_DAY > 0 ? ACTIVE_DAY : 0);
 };
 const unlocked = n => n <= ACTIVE_DAY;
 const chN = () => allCh.filter(c => P.chapters[c]).length;
 const lvl = c => Math.min(c / 10 | 0, 8);
 const realmOf = n => Math.max(0, weeks.findIndex(w => n >= w.from && n <= w.to));
-const realmDone = i => days.filter(d => d.n >= weeks[i].from && d.n <= weeks[i].to).every(d => isDone(d.n));
-const quests = d => [['a', 'Core quest', d.a], ['s', 'Social Science', d.s], ['e', 'English', d.e]].filter(x => x[2]);
+const realmDone = i => days.filter(d => d.n >= weeks[i].from && d.n <= weeks[i].to && !isBuf(d)).every(d => isDone(d.n));
+const quests = d => [['q1', 'Slot 1', d.q1], ['q2', 'Slot 2', d.q2]].filter(x => x[2]);
 const qOn = (n, k) => isDone(n) && P.q[n + k] === undefined ? true : !!P.q[n + k];
-
-// 🔥 FAIR XP LOGIC: Chapters se XP nahi milega, sirf Days se milega!
 const xp = () => dn() * 100 + Object.values(P.q).filter(Boolean).length * 10 + (P.bonus || 0);
 
 const name = () => esc((user?.displayName || 'Explorer').split(' ')[0]);
 const snap = () => ({ L: lvl(chN()), d: dn(), d45: isDone(45), F: realmOf(Math.min(front(), 45)), R: weeks.map((_, i) => realmDone(i)) });
 const gap = () => P.lastActive ? Math.round((new Date(new Date().toDateString()) - new Date(P.lastActive)) / 864e5) : 99;
 const streakNow = () => P.streak && (gap() <= 1 || gap() - 1 <= P.streakFreeze) ? P.streak : 0;
-
 const hazy = () => !!P.lastActive && gap() >= 2;
 const raw = () => (user?.displayName || 'Explorer').split(' ')[0];
 
-/* ---------- joy: sound, haptics, confetti, floating XP ---------- */
+/* ---------- relics ---------- */
+const relicOK = id => {
+  if (id === 'first') return chN() >= 1;
+  if (id === 'math_master') return subjects.Maths.every(c => P.chapters[c]);
+  if (id === 'sci_master') return subjects.Science.every(c => P.chapters[c]);
+  if (id === 'streak_7') return P.streak >= 7;
+  if (id === 'streak_30') return P.streak >= 30;
+  if (id === 'finish_45') return dn() === countDays;
+  if (id === 'scribe') return Object.values(P.notes).some(Boolean);
+  if (id === 'focus5') return (P.focus || 0) >= 125;
+  if (id === 'streak_3') return P.streak >= 3;
+  if (id === 'streak_14') return P.streak >= 14;
+  if (id === 'streak_21') return P.streak >= 21;
+  if (id === 'streak_45') return P.streak >= 45;
+  if (id === 'sst_master') return subjects["Social Science"].every(c => P.chapters[c]);
+  if (id === 'eng_master') return [...subjects["English: First Flight"], ...subjects["English: Footprints Without Feet"]].every(c => P.chapters[c]);
+  if (id === 'math_half') return subjects.Maths.filter(c => P.chapters[c]).length >= 7;
+  if (id === 'sci_half') return subjects.Science.filter(c => P.chapters[c]).length >= 7;
+  if (id === 'focus1') return (P.focus || 0) >= 25;
+  if (id === 'focus10') return (P.focus || 0) >= 250;
+  if (id === 'focus15') return (P.focus || 0) >= 375;
+  if (id === 'focus20') return (P.focus || 0) >= 500;
+  if (id === 'focus30') return (P.focus || 0) >= 750;
+  if (id === 'lantern_7') return (P.lanternCount || 0) >= 7;
+  if (id === 'lantern_30') return (P.lanternCount || 0) >= 30;
+  if (id === 'notes_5') return Object.values(P.notes).filter(Boolean).length >= 5;
+  if (id === 'notes_10') return Object.values(P.notes).filter(Boolean).length >= 10;
+  if (id === 'notes_25') return Object.values(P.notes).filter(Boolean).length >= 25;
+  if (id === 'ch20') return chN() >= 20;
+  if (id === 'ch40') return chN() >= 40;
+  if (id === 'ch60') return chN() >= 60;
+  if (id === 'day10') return dn() >= 10;
+  if (id === 'day20') return dn() >= 20;
+  if (id === 'day30') return dn() >= 30;
+  if (id === 'day40') return dn() >= 40;
+  if (id === 'early_bird') return !!P.earlyBird;
+  if (id === 'night_owl') return !!P.nightOwl;
+  if (id === 'weekend_warrior') return !!(P.satDone && P.sunDone);
+  if (id === 'level_5') return lvl(chN()) >= 4;
+  if (id === 'all_subjects') return [
+    subjects.Maths.some(c => P.chapters[c]),
+    subjects.Science.some(c => P.chapters[c]),
+    subjects["Social Science"].some(c => P.chapters[c]),
+    subjects["English: First Flight"].some(c => P.chapters[c]),
+    subjects["English: Footprints Without Feet"].some(c => P.chapters[c])
+  ].every(Boolean);
+  if (id.startsWith('realm')) return realmDone(+id.slice(5));
+  return false;
+};
+
+/* ---------- joy ---------- */
 let AC;
 const tone = (f, t = 0, d = .14, v = .07) => {
   if (store.get('snd') === '0') return;
@@ -141,7 +189,7 @@ function fireworks(ms) {
 }
 sfx.chime = () => tone(1175, 0, .25, .04);
 
-/* ---------- modal queue (story, level-ups, relics, notes) ---------- */
+/* ---------- modal queue ---------- */
 const mq = []; let mOpen = false;
 const modal = o => { mq.push(o); if (!mOpen) nextM(); };
 function nextM() {
@@ -176,7 +224,7 @@ function hud() {
   $('#sn').textContent = streakNow(); $('#fz').textContent = P.streakFreeze;
   $('#lv').textContent = 'L' + (L + 1); $('#lv').title = levels[L];
   document.body.classList.toggle('hz', hazy());
-  document.documentElement.style.setProperty('--ls', (1 + dn() / 45 * .7).toFixed(2));
+  document.documentElement.style.setProperty('--ls', (1 + dn() / countDays * .7).toFixed(2));
 }
 
 /* ---------- save ---------- */
@@ -189,7 +237,6 @@ function save() {
     const c = chN(), d = dn();
     setDoc(doc(db, 'users', u.uid), { progress: P, displayName: u.displayName, photoURL: u.photoURL, email: u.email, chaptersCompleted: c, daysCompleted: d }, { merge: true })
       .catch(() => toast('Couldn’t save. Check your connection.'));
-    // Leaderboard now tracks Days Completed instead of Chapters
     setDoc(doc(db, 'board', u.uid), { displayName: u.displayName, photoURL: u.photoURL, chaptersCompleted: c, daysCompleted: d }, { merge: true }).catch(() => {});
   }, 500);
 }
@@ -210,16 +257,24 @@ function after(prev) {
 
 function tickQ(n, k, el) {
   if (n > ACTIVE_DAY) return toast('Tomorrow’s quests unlock tomorrow. Use today to plan!');
-  const qs = quests(days[n - 1]), was = isDone(n), prev = snap();
+  const d = days[n - 1];
+  if (isBuf(d)) return; // buffer day never ticks
+  const qs = quests(d), was = isDone(n), prev = snap();
   el ||= sel === n ? sheet.querySelector(`[data-q="${k}"]`) : null;
   if (was) qs.forEach(([x]) => { if (P.q[n + x] === undefined) P.q[n + x] = true; });
   const on = !qOn(n, k); P.q[n + k] = on;
   const all = qs.every(([x]) => P.q[n + x]);
-  if (!was && all) P.days['day' + n] = true; 
+  if (!was && all) P.days['day' + n] = true;
   if (el) { el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); }
   if (on) {
     if (el) fx(el, all && !was ? '+110 XP' : '+10 XP');
     vib(12); touch();
+    const h = new Date().getHours();
+    if (h < 7) P.earlyBird = true;
+    if (h >= 23) P.nightOwl = true;
+    const dow = new Date().getDay();
+    if (dow === 6) P.satDone = true;
+    if (dow === 0) P.sunDone = true;
     if (all && !was) { boom(); sfx.win(); toast(`${pick(CHEERS)} Day ${n} cleared ✨`); } else sfx.on();
   } else {
     sfx.off(); toast(was ? 'Quest un-ticked. The day stays cleared (−10 XP).' : 'Quest un-ticked (−10 XP).', () => tickQ(n, k));
@@ -236,30 +291,78 @@ function tickC(c, el) {
   after(prev);
 }
 
+/* ---------- hold to complete ---------- */
+const HOLD_MS = 550;
+let hold = null;
+
+function beginHold(btn, onDone) {
+  cancelHold();
+  let fill = btn.querySelector('.hfill');
+  if (!fill) { fill = document.createElement('i'); fill.className = 'hfill'; btn.prepend(fill); }
+  btn.classList.add('holding');
+  const t0 = performance.now();
+  const step = () => {
+    if (!hold) return;
+    const p = Math.min(1, (performance.now() - t0) / HOLD_MS);
+    fill.style.transform = `scaleX(${p})`;
+    if (p < 1) hold.raf = requestAnimationFrame(step);
+    else {
+      btn.classList.remove('holding');
+      fill.style.transform = '';
+      hold = null;
+      onDone();
+    }
+  };
+  hold = { btn, raf: requestAnimationFrame(step) };
+}
+function cancelHold() {
+  if (!hold) return;
+  cancelAnimationFrame(hold.raf);
+  hold.btn.classList.remove('holding');
+  const f = hold.btn.querySelector('.hfill');
+  if (f) f.style.transform = '';
+  hold = null;
+}
+
 /* ---------- day sheet ---------- */
 const mark = () => document.querySelectorAll('.node').forEach(n => n.classList.toggle('sel', +n.dataset.sel === sel));
 function status() {
   const el = $('#stat'); if (!el || !sel) return;
   if (sel > ACTIVE_DAY) { el.innerHTML = `👀 Tomorrow’s plan. Read it tonight and start fresh. Quests unlock on ${dateOf(sel)}.`; return; }
-  const qs = quests(days[sel - 1]), k = qs.filter(([x]) => qOn(sel, x)).length, top = peekDay() || ACTIVE_DAY;
+  const qs = quests(days[sel - 1]);
+  if (!qs.length) { el.innerHTML = ''; return; }
+  const k = qs.filter(([x]) => qOn(sel, x)).length, top = peekDay() || ACTIVE_DAY;
   el.innerHTML = isDone(sel)
-    ? `✨ Day cleared! ${k < qs.length ? 'Re-tick a quest to win its XP back.' : 'Luma is glowing.'}${sel < top ? ` <button class="go" data-sel="${sel + 1}">${sel + 1 <= ACTIVE_DAY ? 'Next' : 'Peek at'}: Day ${sel + 1}</button>` : ''}`
-    : `${k}/${qs.length} quests done. Clear them all for +100 bonus XP.`;
+    ? `✨ Day cleared! ${k < qs.length ? 'Hold a quest again to win its XP back.' : 'Luma is glowing.'}${sel < top ? ` <button class="go" data-sel="${sel + 1}">${sel + 1 <= ACTIVE_DAY ? 'Next' : 'Peek at'}: Day ${sel + 1}</button>` : ''}`
+    : `${k}/${qs.length} done. Clear ${qs.length > 1 ? 'both' : 'it'} for +100 XP.`;
 }
 function openSheet(n, scroll) {
   sel = n;
-  const d = days[n - 1], i = realmOf(n), r = REALMS[i], live = n <= ACTIVE_DAY;
-  sheet.innerHTML = `<div class="grab"></div><p class="muted">${r[0]} ${r[1]} · ${dateOf(n)}</p><h2>Day ${n}</h2><p class="whisper">“${LORE[i][2 + (n - weeks[i].from) % 3]}” <small>Luma</small></p>
-    ${quests(d).map(([k, l, t]) => live
+  const d = days[n - 1], i = realmOf(n), r = REALMS[i], live = n <= ACTIVE_DAY, buf = isBuf(d);
+  const qs = quests(d), when = dateOf(n);
+  let body;
+  if (buf) {
+    body = `<div class="bufbox">☕ Buffer Day</div>
+      <p class="muted center" style="margin:8px 0 20px">${esc(d.note || 'Rest and revise.')}</p>`;
+  } else {
+    const questHtml = qs.map(([k, l, t]) => live
       ? `<button class="q${qOn(n, k) ? ' on' : ''}" data-q="${k}" aria-pressed="${qOn(n, k)}"><i class="tick"></i><span><small>${l}</small>${esc(t)}</span></button>`
-      : `<div class="q lockq"><i class="tick"></i><span><small>${l}</small>${esc(t)}</span></div>`).join('')}
-    <div class="goal"><small>Target for ${live ? 'today' : 'tomorrow'}</small><p>${esc(d.t)}</p></div><div id="stat"></div>
-    ${live ? '<button class="ic" data-focus>⏳ 25-minute focus</button>' : ''}<button class="ic" data-close>Close</button>`;
+      : `<div class="q lockq"><i class="tick"></i><span><small>${l}</small>${esc(t)}</span></div>`).join('');
+    const noteHtml = d.note ? `<p class="muted" style="font-size:.85rem;text-align:center;margin:8px 0">${esc(d.note)}</p>` : '';
+    body = `<p class="whisper">“${LORE[i][2 + (n - weeks[i].from) % 3]}” <small>Luma</small></p>
+      ${live ? '<p class="holdhint">Hold a quest for ½ sec to complete it.</p>' : ''}
+      ${questHtml}
+      ${noteHtml}
+      <div class="goal"><small>Target</small><p>${TARGET}</p></div>
+      <div id="stat"></div>
+      ${live ? '<button class="ic" data-focus>⏳ 25-minute focus</button>' : ''}`;
+  }
+  sheet.innerHTML = `<div class="grab"></div><p class="muted">${r[0]} ${r[1]} · ${when}</p><h2>Day ${n}</h2>${body}<button class="ic" data-close>Close</button>`;
   status(); mark();
   sheet.classList.add('open'); scrim.classList.add('open'); document.body.classList.add('so'); sheet.scrollTop = 0;
   if (scroll) $(`.node[data-sel="${n}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
-function closeSheet() { sheet.classList.remove('open'); scrim.classList.remove('open'); document.body.classList.remove('so'); sel = 0; mark(); }
+function closeSheet() { sheet.classList.remove('open'); scrim.classList.remove('open'); document.body.classList.remove('so'); sel = 0; mark(); cancelHold(); }
 
 /* ---------- views ---------- */
 function say() {
@@ -268,12 +371,14 @@ function say() {
   if (f > 45) return `You did it, ${n}. The Lantern is whole and the Haze is gone. I have never glowed this bright.`;
   if (hazy()) return `The Haze crept in while you were away, ${n}. One quest pushes it back. Just one.`;
   if (isDone(f) && peekDay()) return `Day ${f} is cleared, ${n}. Peek at Day ${peekDay()} tonight so tomorrow starts fast.`;
-  if (!dn() && !Object.values(P.q).some(Boolean)) return `Hi ${n}! Tap Day 1 and let’s relight the very first star together.`;
-  return [`Day ${f} is waiting, ${n}. ${REALMS[i][2]}`, s > 1 ? `${s} days in a row. My flame is dancing!` : `One quest at a time, ${n}. That’s how the Lantern gets relit.`, `${45 - dn()} stars still dark. Let’s light another.`][(new Date().getDate() + f) % 3];
+  if (!dn() && !Object.values(P.q).some(Boolean)) return `Hi ${n}! Hold Day 1’s quests and let’s relight the very first star together.`;
+  return [`Day ${f} is waiting, ${n}. ${REALMS[i][2]}`, s > 1 ? `${s} days in a row. My flame is dancing!` : `One quest at a time, ${n}. That’s how the Lantern gets relit.`, `${countDays - dn()} active days still dark. Let’s light another.`][(new Date().getDate() + f) % 3];
 }
 
 function vJourney() {
-  const f = front(), c = chN(), L = lvl(c), next = isDone(f) && peekDay() ? peekDay() : 0;
+  const f = front(), c = chN(), L = lvl(c);
+  const isBufDay = f > 0 && isBuf(days[f - 1]);
+  const next = isDone(f) && peekDay() ? peekDay() : 0;
   
   if (ACTIVE_DAY === 0) {
     const diff = Math.ceil((START_DATE - Date.now()) / (1000 * 60 * 60 * 24));
@@ -290,20 +395,27 @@ function vJourney() {
     const pt = ds.map((d, k) => [+(50 + 27 * Math.sin(d.n * 1.05)).toFixed(1), 44 + k * 84]);
     const segs = pt.slice(1).map((p, k) => { const q = pt[k], m = (q[1] + p[1]) / 2; return `<path class="seg${isDone(ds[k].n) ? ' on' : ''}" d="M${q[0]} ${q[1]}C${q[0]} ${m} ${p[0]} ${m} ${p[0]} ${p[1]}"/>`; }).join('');
     const nodes = ds.map((d, k) => {
-      const n = d.n, fin = isDone(n), pk = n === peekDay(), open = unlocked(n) || pk || fin;
-      return `<button class="node${fin ? ' done' : ''}${n === f ? ' now' : ''}${open ? '' : ' lock'}${pk ? ' peek' : ''}${n === w.to ? ' boss' : ''}${n === sel ? ' sel' : ''}" style="left:${pt[k][0]}%;top:${pt[k][1]}px;--d:${k * 45}ms" data-sel="${n}" ${open ? '' : 'disabled'} aria-label="Day ${n}">${n === f ? '<i class="pin"></i>' : ''}${fin ? '✓' : open ? n : '🔒'}</button>`;
+      const n = d.n, fin = isDone(n), pk = n === peekDay(), buf = isBuf(d);
+      const open = unlocked(n) || pk || fin || buf;
+      const cls = `node${fin?' done':''}${(n===f && !buf)?' now':''}${open?'':' lock'}${pk?' peek':''}${buf?' buf':''}${(n===w.to && !buf)?' boss':''}${n===sel?' sel':''}`;
+      const content = buf ? '☕' : ((n === f ? '<i class="pin"></i>' : '') + (fin ? '✓' : open ? n : '🔒'));
+      return `<button class="${cls}" style="left:${pt[k][0]}%;top:${pt[k][1]}px;--d:${k*45}ms" data-sel="${n}" ${open?'':'disabled'} aria-label="${buf?'Buffer day':'Day '+n}">${content}</button>`;
     }).join('');
     const k = ds.filter(d => isDone(d.n)).length, lk = w.from > (peekDay() || ACTIVE_DAY);
-    return `<section class="realm${realmDone(i) ? ' clear' : ''}${lk ? ' lk' : ''}"><header><figure class="sc-wrap">${scene(i, 'b')}${lk ? `<span class="lkb">🔒 Opens ${dateOf(w.from)}</span>` : ''}</figure><div class="rt"><span class="re">${REALMS[i][0]}</span><div><h3>${REALMS[i][1]}</h3><p>${REALMS[i][2]}</p></div><b>${k}/${ds.length}</b></div></header><div class="map" style="height:${H}px"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none">${segs}</svg>${nodes}</div></section>`;
+    return `<section class="realm${realmDone(i) ? ' clear' : ''}${lk ? ' lk' : ''}"><header><figure class="sc-wrap">${scene(i, 'b')}${lk ? `<span class="lkb">🔒 Opens ${dateOf(w.from)}</span>` : ''}</figure><div class="rt"><span class="re">${REALMS[i][0]}</span><div><h3>${REALMS[i][1]}</h3><p>${REALMS[i][2]}</p></div><b>${k}/${ds.filter(d=>!isBuf(d)).length}</b></div></header><div class="map" style="height:${H}px"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none">${segs}</svg>${nodes}</div></section>`;
   }).join('');
+  
+  const btnLabel = isBufDay ? '☕ Rest day — see note' : (next ? `👀 Plan tomorrow: Day ${next}` : isDone(f) ? 'Revisit the summit' : dn() ? `Continue Day ${f}` : 'Start Day 1');
+  const btnTarget = next || Math.min(f, 45);
+  
   return `<section class="hero"><div class="luma" id="luma" role="button" aria-label="Tap Luma"></div><p class="bubble"></p></section>
   <section class="row3">
     <div class="st"><small>Level ${L + 1}</small><b>${levels[L]}</b>${bar(L < 8 ? c % 10 : 1, L < 8 ? 10 : 1)}<small>${L < 8 ? `${10 - c % 10} to ${levels[L + 1]}` : 'Max level'}</small></div>
-    <div class="st"><small>Days cleared</small><b>${dn()}<small>/45</small></b>${bar(dn(), 45)}</div>
+    <div class="st"><small>Days cleared</small><b>${dn()}<small>/${countDays}</small></b>${bar(dn(), countDays)}</div>
     <div class="st"><small>Total XP</small><b>⭐ ${xp()}</b><small>${c}/80 chapters</small></div>
   </section>
   ${P.lantern !== new Date().toDateString() ? '<div class="center"><button class="chest" data-lantern>🏮 Claim today’s lantern</button></div>' : ''}
-  <div class="center"><button class="go" data-sel="${next || Math.min(f, 45)}" data-scroll>${next ? `👀 Plan tomorrow: Day ${next}` : isDone(f) ? 'Revisit the summit' : dn() ? 'Continue Day ' + f : 'Start Day 1'}</button></div>${map}`;
+  <div class="center"><button class="go" data-sel="${btnTarget}" data-scroll>${btnLabel}</button></div>${map}`;
 }
 
 function vChapters() {
@@ -320,7 +432,7 @@ function vStats() {
   const bd = RELICS.map(b => `<div class="bd${P.badges.includes(b.id) ? ' on' : ''}"><i>${b.icon}</i><b>${b.name}</b><small>${b.desc}</small></div>`).join('');
   return `<h2>Your journey in numbers</h2>
   <section class="hero2"><div class="ring" style="--p:${pct}"><b>${pct}%</b><small>of the syllabus</small></div>
-    <div class="facts"><p><span>🔥</span><b>${streakNow()}</b> day streak</p><p><span>❄️</span><b>${P.streakFreeze}</b> freezes</p><p><span>⭐</span><b>${xp()}</b> XP</p><p><span>📅</span><b>${dn()}/45</b> days</p><p><span>⏳</span><b>${P.focus || 0}</b> focus min</p><p><span>🏅</span><b>${P.badges.length}/${RELICS.length}</b> relics</p></div></section>
+    <div class="facts"><p><span>🔥</span><b>${streakNow()}</b> day streak</p><p><span>❄️</span><b>${P.streakFreeze}</b> freezes</p><p><span>⭐</span><b>${xp()}</b> XP</p><p><span>📅</span><b>${dn()}/${countDays}</b> days</p><p><span>⏳</span><b>${P.focus || 0}</b> focus min</p><p><span>🏅</span><b>${P.badges.length}/${RELICS.length}</b> relics</p></div></section>
   <div class="sub">${subs}</div><div class="share"><button class="go wa" data-wa>💬 Share on WhatsApp</button><button class="ic" data-card>🖼️ Share card</button></div><h2>Relics</h2><div class="badges">${bd}</div>`;
 }
 
@@ -330,15 +442,15 @@ async function loadBoard() {
   try {
     const s = await getDocs(query(collection(db, 'board'), orderBy('daysCompleted', 'desc'), limit(3)));
     const top = s.docs.map(d => d.data()).filter(u => u.displayName);
-    set(top.length ? [1, 0, 2].filter(i => top[i]).map(i => { 
-      const u = top[i]; 
-      return `<div class="pod r${i + 1}">${i === 0 ? '<span class="crown">👑</span>' : ''}${u.photoURL ? `<img src="${esc(u.photoURL)}" referrerpolicy="no-referrer" alt="">` : '<div class="avl"></div>'}<b>${esc(u.displayName.split(' ')[0])}</b><small>${u.daysCompleted || 0} Days Cleared</small><div class="blk">${i + 1}</div></div>`; 
+    set(top.length ? [1, 0, 2].filter(i => top[i]).map(i => {
+      const u = top[i];
+      return `<div class="pod r${i + 1}">${i === 0 ? '<span class="crown">👑</span>' : ''}${u.photoURL ? `<img src="${esc(u.photoURL)}" referrerpolicy="no-referrer" alt="">` : '<div class="avl"></div>'}<b>${esc(u.displayName.split(' ')[0])}</b><small>${u.daysCompleted || 0} Days Cleared</small><div class="blk">${i + 1}</div></div>`;
     }).join('') : '<p class="muted">No climbers yet. Finish a day and take the first spot.</p>');
   } catch { set('<p class="muted">Couldn’t load the ranks. ' + (navigator.onLine ? 'Update your Firestore rules.' : 'Ranks need an internet connection.') + '</p>'); }
 }
 
 const vGuide = () => `<h2>The map of the mountain</h2><div class="phs">${phases.map(x => {
-  const t = x.to - x.from + 1, k = days.filter(d => d.n >= x.from && d.n <= x.to && isDone(d.n)).length;
+  const t = x.to - x.from + 1, k = days.filter(d => d.n >= x.from && d.n <= x.to && !isBuf(d) && isDone(d.n)).length;
   return `<div class="st"><h3>${x.t}</h3><small>Days ${x.from} to ${x.to}</small><p>${x.d}</p>${bar(k, t)}<small>${k} of ${t} days cleared</small></div>`;
 }).join('')}</div>
   <h2>Rules of the climb</h2><div class="stack">${rules.map(r => { const [t, d] = r.split('|'); return `<div class="st"><b>${t}</b><p class="muted">${d}</p></div>`; }).join('')}</div>
@@ -355,24 +467,13 @@ async function loadAdmin() {
 
 const V = { journey: vJourney, chapters: vChapters, stats: vStats, board: vBoard, guide: vGuide, admin: vAdmin };
 function render(anim) {
-  // 🔥 BULLETPROOF GLOBAL LOCK
   const isLocked = (ACTIVE_DAY === 0);
   const isAdm = tab === 'admin' && user?.email === ADMIN;
-
-  if (isLocked && tab !== 'journey' && !isAdm) {
-    tab = 'journey';
-  }
-
+  if (isLocked && tab !== 'journey' && !isAdm) tab = 'journey';
   document.querySelectorAll('#tabs button').forEach(b => {
     b.classList.toggle('on', b.dataset.tab === tab);
-    // Agar lock hai, toh Journey ke alawa saare tabs hide kardo
-    if (isLocked && b.dataset.tab !== 'journey') {
-      b.hidden = true;
-    } else {
-      b.hidden = false;
-    }
+    b.hidden = isLocked && b.dataset.tab !== 'journey';
   });
-
   view.classList.toggle('in', !!anim);
   view.innerHTML = V[tab]();
   if (tab === 'journey') { const b = $('.bubble'); if (b) anim ? typeIn(b, say()) : (b.textContent = say()); }
@@ -381,12 +482,8 @@ function render(anim) {
   hud();
 }
 function go(t) {
-  // 🔥 GLOBAL LOCK CHECK
   const isAdm = t === 'admin' && user?.email === ADMIN;
-  if (ACTIVE_DAY === 0 && t !== 'journey' && !isAdm) {
-    toast("The mountain is locked until Dec 16, 2026.");
-    return;
-  }
+  if (ACTIVE_DAY === 0 && t !== 'journey' && !isAdm) { toast("The mountain is locked until Dec 16, 2026."); return; }
   tab = t; closeSheet();
   document.body.classList.toggle('jy', t === 'journey');
   render(true);
@@ -408,7 +505,7 @@ async function pdf() {
   if (!window.html2pdf) return toast('Couldn’t load the PDF tool. Try again.');
   const L = lvl(chN()), el = document.createElement('div');
   el.style.cssText = 'position:fixed;left:-9999px;top:0;width:700px;padding:32px;background:#fff;color:#111;font-family:sans-serif;line-height:1.7';
-  el.innerHTML = `<h1>Sprint45 Progress Report</h1><p>Generated on ${new Date().toLocaleDateString()}</p><h2>${esc(user.displayName)}</h2><p>${esc(user.email)}</p><p>Level ${L + 1}: ${levels[L]} · ${xp()} XP</p><p>Chapters: ${chN()} / 80 · Days: ${dn()} / 45 · Streak: ${streakNow()} days</p><ul>${Object.entries(subjects).map(([s, l]) => `<li><b>${s}</b>: ${l.filter(c => P.chapters[c]).length}/${l.length}</li>`).join('')}</ul>`;
+  el.innerHTML = `<h1>Sprint45 Progress Report</h1><p>Generated on ${new Date().toLocaleDateString()}</p><h2>${esc(user.displayName)}</h2><p>${esc(user.email)}</p><p>Level ${L + 1}: ${levels[L]} · ${xp()} XP</p><p>Chapters: ${chN()} / 80 · Days: ${dn()} / ${countDays} · Streak: ${streakNow()} days</p><ul>${Object.entries(subjects).map(([s, l]) => `<li><b>${s}</b>: ${l.filter(c => P.chapters[c]).length}/${l.length}</li>`).join('')}</ul>`;
   document.body.append(el);
   await html2pdf().from(el).set({ margin: 10, filename: 'Sprint45_Report.pdf', html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4' } }).save();
   el.remove();
@@ -429,6 +526,75 @@ async function push(ask) {
   } catch { ask && toast('Couldn’t enable reminders. Check the VAPID key in app.js.'); }
 }
 
+/* ---------- focus timer (pause / resume) ---------- */
+function focus() {
+  let remaining = 25 * 60 * 1000;
+  let state = 'idle'; // idle | running | paused
+  let endAt = 0;
+  let interval = null;
+  const fmt = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+  
+  function paint() {
+    const clk = $('#clk'), btn = $('#pomo-btn'), stat = $('#pomo-stat');
+    if (!clk || !btn) return;
+    if (state === 'idle') { clk.textContent = fmt(remaining); btn.textContent = 'Start'; if (stat) stat.textContent = '25 minutes of deep work = +15 XP'; }
+    else if (state === 'running') { clk.textContent = fmt(Math.max(0, endAt - Date.now())); btn.textContent = 'Pause'; if (stat) stat.textContent = 'Focusing…'; }
+    else if (state === 'paused') { clk.textContent = fmt(remaining); btn.textContent = 'Resume'; if (stat) stat.textContent = 'Paused'; }
+  }
+  
+  function tickFn() {
+    if (state !== 'running') return;
+    const left = endAt - Date.now();
+    if (left <= 0) {
+      clearInterval(interval); interval = null;
+      state = 'done';
+      const prevSnap = snap();
+      P.bonus = (P.bonus || 0) + 15; P.focus = (P.focus || 0) + 25;
+      touch(); boom(true); sfx.win();
+      $('#modal').innerHTML = `<div class="mbox" role="dialog" aria-modal="true">
+        <div class="burst">🔥</div>
+        <h2>Focus complete</h2>
+        <p class="muted">25 minutes of deep work. +15 XP. Luma is proud of you.</p>
+        <div class="row"><button class="go" id="mok">Nice!</button></div>
+      </div>`;
+      $('#mok').onclick = () => {
+        $('#modal').hidden = true; mOpen = false;
+        after(prevSnap);
+        if (mq.length) nextM();
+      };
+      return;
+    }
+    paint();
+  }
+  
+  modal({
+    icon: '⏳',
+    title: 'Lantern focus',
+    text: '25 quiet minutes. Keep this window open while you focus.',
+    html: `<div class="clock" id="clk">25:00</div>
+      <p class="muted" id="pomo-stat" style="font-size:.82rem;margin:-4px 0 8px">25 minutes of deep work = +15 XP</p>
+      <div class="row"><button class="go" id="pomo-btn" style="padding:10px 26px;font-size:.95rem">Start</button></div>`,
+    btn: 'Close',
+    init: () => {
+      paint();
+      $('#pomo-btn').onclick = () => {
+        if (state === 'idle') {
+          state = 'running'; endAt = Date.now() + remaining; sfx.on();
+          clearInterval(interval); interval = setInterval(tickFn, 250);
+        } else if (state === 'running') {
+          state = 'paused'; remaining = Math.max(0, endAt - Date.now());
+          clearInterval(interval); interval = null; sfx.tap();
+        } else if (state === 'paused') {
+          state = 'running'; endAt = Date.now() + remaining; sfx.on();
+          interval = setInterval(tickFn, 250);
+        }
+        paint();
+      };
+    },
+    ok: () => { clearInterval(interval); interval = null; }
+  });
+}
+
 /* ---------- events ---------- */
 view.addEventListener('click', e => {
   const c = s => e.target.closest(s); let b;
@@ -446,10 +612,24 @@ view.addEventListener('click', e => {
     l.classList.add('wiggle'); l.onanimationend = () => l.classList.remove('wiggle');
   }
 });
+
+sheet.addEventListener('pointerdown', e => {
+  if (e.button !== 0 && e.pointerType === 'mouse') return;
+  const q = e.target.closest('[data-q]');
+  if (q && !q.classList.contains('lockq')) {
+    beginHold(q, () => tickQ(sel, q.dataset.q, q));
+  }
+});
+sheet.addEventListener('pointerup', cancelHold);
+sheet.addEventListener('pointerleave', cancelHold);
+sheet.addEventListener('pointercancel', cancelHold);
+document.addEventListener('pointerup', cancelHold);
+document.addEventListener('pointercancel', cancelHold);
+
 sheet.addEventListener('click', e => {
   const q = e.target.closest('[data-q]'), s = e.target.closest('[data-sel]');
-  if (q) tickQ(sel, q.dataset.q, q);
-  else if (s) { sfx.tap(); openSheet(+s.dataset.sel, true); }
+  if (q) return; // handled by hold
+  if (s) { sfx.tap(); openSheet(+s.dataset.sel, true); }
   else if (e.target.closest('[data-focus]')) focus();
   else if (e.target.closest('[data-close]')) closeSheet();
 });
@@ -487,7 +667,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e;
 addEventListener('appinstalled', () => { $('#inst').hidden = true; boom(true); toast('Installed! Open Sprint45 from your home screen.'); });
 $('#inst').onclick = () => { $('#menu').hidden = true; deferred?.prompt(); };
 
-const shareTxt = () => { const L = lvl(chN()); return `🏔️ My Sprint45 climb\nLevel ${L + 1}: ${levels[L]} · ⭐ ${xp()} XP\n📅 ${dn()}/45 days · 📚 ${chN()}/80 chapters · 🔥 ${streakNow()}-day streak\nI’m climbing to 95%+ in Class 10. Join me 👇\n${location.origin}${location.pathname}`; };
+const shareTxt = () => { const L = lvl(chN()); return `🏔️ My Sprint45 climb\nLevel ${L + 1}: ${levels[L]} · ⭐ ${xp()} XP\n📅 ${dn()}/${countDays} days · 📚 ${chN()}/80 chapters · 🔥 ${streakNow()}-day streak\nI’m climbing to 95%+ in Class 10. Join me 👇\n${location.origin}${location.pathname}`; };
 const wa = () => window.open('https://wa.me/?text=' + encodeURIComponent(shareTxt()), '_blank', 'noopener');
 $('#shw').onclick = () => { $('#menu').hidden = true; wa(); };
 
@@ -505,7 +685,7 @@ async function shareCard() {
   g.strokeStyle = '#5be3c1'; g.beginPath(); g.arc(540, 520, 190, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(p, .001)); g.stroke();
   g.fillStyle = '#f1f0ff'; g.font = '120px "Young Serif",Georgia,serif'; g.fillText(Math.round(p * 100) + '%', 540, 555);
   g.fillStyle = '#ffc971'; g.font = '800 54px Outfit,sans-serif'; g.fillText(`Level ${L + 1}: ${levels[L]}`, 540, 830);
-  g.fillStyle = '#f1f0ff'; g.font = '44px Outfit,sans-serif'; g.fillText(`🔥 ${streakNow()}-day streak  ·  ⭐ ${xp()} XP`, 540, 910); g.fillText(`📅 ${dn()}/45 days  ·  📚 ${chN()}/80 chapters`, 540, 980);
+  g.fillStyle = '#f1f0ff'; g.font = '44px Outfit,sans-serif'; g.fillText(`🔥 ${streakNow()}-day streak  ·  ⭐ ${xp()} XP`, 540, 910); g.fillText(`📅 ${dn()}/${countDays} days  ·  📚 ${chN()}/80 chapters`, 540, 980);
   g.fillStyle = '#a9aed9'; g.font = '36px Outfit,sans-serif'; g.fillText('Join me on the climb to 95%+', 540, 1230); g.fillText(location.host, 540, 1285);
   const b = await new Promise(r => c.toBlob(r, 'image/png')), f = new File([b], 'sprint45.png', { type: 'image/png' });
   if (navigator.canShare?.({ files: [f] })) return navigator.share({ files: [f], text: shareTxt() }).catch(() => {});
@@ -514,31 +694,14 @@ async function shareCard() {
 
 function lantern(el) {
   const t = new Date().toDateString(); if (P.lantern === t) return;
-  P.lantern = t; const r = Math.random(); let msg;
+  P.lantern = t;
+  P.lanternCount = (P.lanternCount || 0) + 1;
+  const r = Math.random(); let msg;
   if (r > .93 && P.streakFreeze < 3) { P.streakFreeze++; msg = 'a Streak Freeze ❄️'; }
   else { const x = r > .75 ? 20 + (Math.random() * 11 | 0) : 5 + (Math.random() * 11 | 0); P.bonus = (P.bonus || 0) + x; msg = `${x} bonus XP ⭐`; }
   boom(); sfx.win(); vib([20, 40, 20]); spark(el);
   modal({ icon: '🏮', title: 'Daily lantern', text: `Luma found ${msg} for you. Come back tomorrow for another!`, btn: 'Thanks, Luma!' });
   save(); hud(); render();
-}
-
-let ft;
-function focus() {
-  const end = Date.now() + 25 * 60 * 1000;
-  modal({ icon: '⏳', title: 'Lantern focus', text: '25 quiet minutes. Phone away, one quest at a time.', html: '<div class="clock" id="clk">25:00</div>', btn: 'Stop',
-    init: () => {
-      clearInterval(ft);
-      ft = setInterval(() => {
-        const left = Math.max(0, Math.ceil((end - Date.now()) / 1000)), c = $('#clk');
-        if (c) c.textContent = `${String(left / 60 | 0).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
-        if (!left) {
-          clearInterval(ft); P.bonus = (P.bonus || 0) + 15; P.focus = (P.focus || 0) + 25; touch(); boom(true); sfx.win();
-          modal({ icon: '🔥', title: 'Focus complete', text: '25 minutes of deep work. +15 XP. Luma is proud of you.', btn: 'Nice!' });
-          after(snap()); nextM();
-        }
-      }, 500);
-    },
-    ok: () => clearInterval(ft) });
 }
 
 let idleT, palT;
@@ -562,7 +725,7 @@ function enterCheck() {
   if (r > 0 && r > (P.seen ?? 0)) { P.seen = r; save(); modal({ scene: r, title: `Entering ${REALMS[r][1]}`, text: LORE[r][0], type: 1, btn: 'Step inside' }); }
 }
 let lastDay = ACTIVE_DAY;
-function dayTick() { // runs every 30s and when the app comes back to the screen, so midnight opens the next day without a reload
+function dayTick() {
   const a = getActiveDay(); if (a === lastDay) return;
   const was = lastDay; lastDay = ACTIVE_DAY = a;
   if (!user || a < was) return;
@@ -576,16 +739,16 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) dayT
 
 $('#rst').onclick = () => { $('#menu').hidden = true; modal({ icon: '♻️', title: 'Reset your progress?', text: 'This clears your days, chapters, quests, XP, streak and relics. Your notes stay. It cannot be undone.', btn: 'Reset', cancel: 1, ok: () => {
   ['days', 'chapters', 'q'].forEach(k => Object.keys(P[k]).forEach(x => { P[k][x] = false; }));
-  Object.assign(P, { streak: 0, lastActive: null, streakFreeze: 2, badges: [], intro: false, lantern: null, bonus: 0, focus: 0, seen: 0 });
+  Object.assign(P, { streak: 0, lastActive: null, streakFreeze: 2, badges: [], intro: false, lantern: null, bonus: 0, focus: 0, seen: 0, lanternCount: 0, earlyBird: false, nightOwl: false, satDone: false, sunDone: false });
   save(); go('journey'); toast('Progress reset. Fresh mountain!'); intro();
 } }); };
 
 /* ---------- auth ---------- */
 let splashed = 0;
-const hideSplash = () => { 
-  if (splashed++) return; 
-  const s = $('#splash'); 
-  setTimeout(() => { s.style.opacity = 0; setTimeout(() => s.remove(), 800); }, 4500); 
+const hideSplash = () => {
+  if (splashed++) return;
+  const s = $('#splash');
+  setTimeout(() => { s.style.opacity = 0; setTimeout(() => s.remove(), 800); }, 4500);
 };
 
 onAuthStateChanged(auth, async u => {
