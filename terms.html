@@ -22,13 +22,20 @@
   .doc-page h2{font:400 1.5rem/1.2 var(--f1);margin:30px 0 8px;color:var(--acc)}
   .doc-page h3{font:600 1rem var(--f2);margin:18px 0 4px;color:var(--ink)}
   .doc-page p,.doc-page li{font-size:.95rem}
+  .doc-page ul{padding-left:20px}
+  .doc-page li{margin-bottom:6px}
   .doc-page strong{color:var(--ink)}
+  .doc-page a{color:var(--acc)}
   .pfoot{display:flex;flex-direction:column;align-items:center;gap:10px;padding:26px 16px 36px;border-top:1px solid var(--line);margin-top:40px;text-align:center;font-size:.85rem;color:var(--mut)}
   .pfoot nav{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
   .pfoot a{color:var(--acc);text-decoration:none;font-weight:600}
 </style>
 <script>
-  try { const t = localStorage.getItem('theme'); if (['dusk','light','cyber','nord','amoled'].includes(t)) document.documentElement.dataset.theme = t; } catch (e) {}
+  try {
+    const t = localStorage.getItem('theme');
+    if (['dusk','light','cyber','nord','amoled'].includes(t)) document.documentElement.dataset.theme = t;
+    if (localStorage.getItem('rm') === '1') document.documentElement.classList.add('rm');
+  } catch (e) {}
 </script>
 </head>
 <body>
@@ -39,10 +46,10 @@
 </header>
 <main class="doc-page">
   <h1>Terms &amp; Conditions</h1>
-  <p class="updated">Version 1.0.0 · December 2026</p>
+  <p class="updated">Version 1.0.2 · December 2026</p>
 
   <h2>1. Agreement</h2>
-  <p>By using Sprint45 you agree to these terms. If you don't agree, please don't use the app.</p>
+  <p>By using Sprint45 you agree to these terms. If you don’t agree, please don’t use the app.</p>
 
   <h2>2. What Sprint45 is</h2>
   <p>A free study-planning tool for CBSE Class 10 that breaks the syllabus into 45 days of daily quests. It is provided for self-study. The plan is a suggestion based on the CBSE Class 10 syllabus at the time of writing; always check the latest syllabus and sample paper issued by CBSE or your school. Sprint45 is <strong>not</strong> affiliated with, endorsed by or connected to CBSE, NCERT or any school or coaching institute.</p>
@@ -58,20 +65,20 @@
   </ul>
 
   <h2>5. Fair use</h2>
-  <p>Please don't:</p>
+  <p>Please don’t:</p>
   <ul>
     <li>automate ticking with scripts or bots;</li>
     <li>fake or manipulate the leaderboard;</li>
-    <li>try to read or change another student's data, or access the admin panel without authorisation;</li>
+    <li>try to read or change another student’s data, or access the admin panel without authorisation;</li>
     <li>copy the plan, story, design or code and pass it off as your own product.</li>
   </ul>
   <p>If you do, the admin may reset or ban the account.</p>
 
-  <h2>6. Your notes</h2>
-  <p>The notes you write in the Chapter Vault belong to you. Please don't store sensitive information (passwords, phone numbers, addresses) in notes — they are saved in your account.</p>
+  <h2>6. Your content</h2>
+  <p>Your progress belongs to you. You can export it as a JSON file from the settings menu and import it on another device. Export files are stored only on your device and are not uploaded to us.</p>
 
   <h2>7. Our content</h2>
-  <p>The plan, story, Luma, the seven realms, the design and the code are Sprint45's work. Use it for your own study freely; commercial redistribution needs written permission.</p>
+  <p>The plan, story, Luma, the seven realms, the design and the code are Sprint45’s work. Use it for your own study freely; commercial redistribution needs written permission.</p>
 
   <h2>8. Third-party services</h2>
   <p>Sprint45 uses Google Sign-In, Firebase and Vercel, and loads fonts and libraries from Google Fonts, jsDelivr and cdnjs. Their own terms and privacy policies also apply.</p>
@@ -79,7 +86,7 @@
   <h2>9. Availability and the day lock</h2>
   <ul>
     <li>The app is free, provided “as is”, with no uptime guarantee.</li>
-    <li>The daily lock uses your device's date. Changing your device clock only changes what you see — and may cause odd behaviour; the plan dates are fixed (16 December 2026 to 31 January 2027).</li>
+    <li>The daily lock uses your device’s date. Changing your device clock only changes what you see — and may cause odd behaviour; the plan dates are fixed (25 December 2026 to 7 February 2027).</li>
     <li>If you are offline, progress saves on your device and syncs when you reconnect.</li>
   </ul>
 
@@ -98,7 +105,7 @@
     <a href="privacy.html">Privacy Policy</a>
     <a href="terms.html">Terms &amp; Conditions</a>
   </nav>
-  <p>Made by Wukong · Version 1.0.0</p>
+  <p>Made by Wukong · Version 1.0.2</p>
 </footer>
 </body>
 </html>
