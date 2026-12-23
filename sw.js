@@ -1,5 +1,5 @@
 // Sprint45 offline shell. Bump VERSION after every deploy so phones pick up the new files.
-const V = 'sprint45-1.0.0';
+const V = 'sprint45-1.0.2';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'story.js', 'data.js', 'firebase-config.js', 'manifest.json', 'about.html', 'privacy.html', 'terms.html', 'icon-192.png', 'icon-512.png'];
 const HOSTS = ['www.gstatic.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'cdnjs.cloudflare.com'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
