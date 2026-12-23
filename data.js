@@ -8,7 +8,6 @@ export const subjects = {
   "English: Footprints Without Feet": L("A Triumph of Surgery|The Thief’s Story|The Midnight Visitor|A Question of Trust|Footprints Without Feet|The Making of a Scientist|The Necklace|Bholi|The Book That Saved the Earth")
 };
 
-// Each day: q1 = Slot 1, q2 = Slot 2. Empty slot = not shown. Day with both empty = buffer/rest day.
 export const days = [
   { n:1, q1:"The Rise Of Nationalism In Europe", q2:"A Letter To God + Nelson Mandela" },
   { n:2, q1:"Nationalism In India – 1", q2:"His First Flight + Black Aeroplane" },
@@ -76,7 +75,7 @@ export const phases = [
 export const rules = [
   "Two slots a day|Finish both slots with same-day NCERT practice.",
   "Buffer days|Days 7, 14, 21 and 28 are rest days. No new chapters — revise or clear backlog.",
-  "Chapter note|Write formulas, mistakes and key points in each chapter’s note in the Chapter Vault.",
+  "Hold to complete|Hold a quest for half a second until the bar fills. A tap is not enough.",
   "Time budget|Maths/Science ~3 hours, SST ~1.5 hours, English ~1 hour.",
   "10-minute night recap|Review today, then peek at tomorrow’s plan."
 ];
@@ -99,38 +98,45 @@ export const badgesData = [
   { id:'streak_7', icon:'🔥', name:'On Fire', desc:'Maintain a 7-day streak' },
   { id:'streak_30', icon:'⚡', name:'Unstoppable', desc:'Maintain a 30-day streak' },
   { id:'finish_45', icon:'👑', name:'The Conqueror', desc:'Complete the entire plan' },
-  // Moved from app.js
-  { id:'scribe', icon:'📝', name:'Scribe', desc:'Write your first chapter note' },
-  { id:'focus5', icon:'⏳', name:'Deep Diver', desc:'Finish 5 focus sessions' },
-  // 30 new
-  { id:'streak_3', icon:'🌟', name:'Spark', desc:'Maintain a 3-day streak' },
-  { id:'streak_14', icon:'🏹', name:'Fortnight', desc:'Maintain a 14-day streak' },
-  { id:'streak_21', icon:'🎯', name:'Three Weeks', desc:'Maintain a 21-day streak' },
-  { id:'streak_45', icon:'💎', name:'Unbroken', desc:'Maintain a 45-day streak' },
-  { id:'sst_master', icon:'📚', name:'Historian', desc:'Complete all Social Science chapters' },
-  { id:'eng_master', icon:'📖', name:'Bookworm', desc:'Complete all English chapters' },
-  { id:'math_half', icon:'🧠', name:'Halfway Helix', desc:'7 Maths chapters done' },
-  { id:'sci_half', icon:'⚗️', name:'Lab Rat', desc:'7 Science chapters done' },
+  // Streak replacers (were notes relics)
+  { id:'streak_2', icon:'🕯️', name:'First Flame', desc:'Maintain a 2-day streak' },
+  { id:'streak_5', icon:'🔥', name:'Kindling', desc:'Maintain a 5-day streak' },
+  { id:'streak_10', icon:'🔥', name:'Blazing', desc:'Maintain a 10-day streak' },
+  { id:'streak_20', icon:'🌋', name:'Inferno', desc:'Maintain a 20-day streak' },
+  // Focus
   { id:'focus1', icon:'⏱️', name:'First Spark', desc:'Finish 1 focus session' },
+  { id:'focus5', icon:'⏳', name:'Deep Diver', desc:'Finish 5 focus sessions' },
   { id:'focus10', icon:'🧘', name:'Focused Ten', desc:'Finish 10 focus sessions' },
   { id:'focus15', icon:'🔥', name:'Deep Work', desc:'Finish 15 focus sessions' },
   { id:'focus20', icon:'🏛️', name:'Mind Palace', desc:'Finish 20 focus sessions' },
   { id:'focus30', icon:'🧙', name:'Zen Master', desc:'Finish 30 focus sessions' },
+  // Streak extra
+  { id:'streak_3', icon:'🌟', name:'Spark', desc:'Maintain a 3-day streak' },
+  { id:'streak_14', icon:'🏹', name:'Fortnight', desc:'Maintain a 14-day streak' },
+  { id:'streak_21', icon:'🎯', name:'Three Weeks', desc:'Maintain a 21-day streak' },
+  { id:'streak_45', icon:'💎', name:'Unbroken', desc:'Maintain a 45-day streak' },
+  // Subject
+  { id:'sst_master', icon:'📚', name:'Historian', desc:'Complete all Social Science chapters' },
+  { id:'eng_master', icon:'📖', name:'Bookworm', desc:'Complete all English chapters' },
+  { id:'math_half', icon:'🧠', name:'Halfway Helix', desc:'7 Maths chapters done' },
+  { id:'sci_half', icon:'⚗️', name:'Lab Rat', desc:'7 Science chapters done' },
+  // Lantern
   { id:'lantern_7', icon:'🏮', name:'Week of Light', desc:'Claim 7 daily lanterns' },
   { id:'lantern_30', icon:'🎆', name:'Star Collector', desc:'Claim 30 daily lanterns' },
-  { id:'notes_5', icon:'✏️', name:'Journalist', desc:'Write 5 chapter notes' },
-  { id:'notes_10', icon:'📔', name:'Archivist', desc:'Write 10 chapter notes' },
-  { id:'notes_25', icon:'📚', name:'Librarian', desc:'Write 25 chapter notes' },
+  // Chapters
   { id:'ch20', icon:'🥉', name:'Quarter Way', desc:'20 chapters completed' },
   { id:'ch40', icon:'🥈', name:'Halfway', desc:'40 chapters completed' },
   { id:'ch60', icon:'🥇', name:'Almost There', desc:'60 chapters completed' },
+  // Days
   { id:'day10', icon:'📅', name:'First Ten', desc:'10 days cleared' },
   { id:'day20', icon:'📆', name:'Double Ten', desc:'20 days cleared' },
   { id:'day30', icon:'🗓️', name:'Thirty Strong', desc:'30 days cleared' },
   { id:'day40', icon:'🏁', name:'Final Stretch', desc:'40 days cleared' },
+  // Time
   { id:'early_bird', icon:'🌅', name:'Dawn Patrol', desc:'Complete a quest before 7 AM' },
   { id:'night_owl', icon:'🦉', name:'Midnight Scholar', desc:'Complete a quest after 11 PM' },
   { id:'weekend_warrior', icon:'🏋️', name:'Weekend Warrior', desc:'Tick a quest on Saturday and Sunday' },
+  // Level
   { id:'level_5', icon:'🎓', name:'Expert', desc:'Reach level 5' },
   { id:'all_subjects', icon:'🌟', name:'Polymath', desc:'One chapter in every subject' }
 ];
