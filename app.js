@@ -2,16 +2,16 @@ import { auth, db, googleProvider } from './firebase-config.js';
 import { signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 import { doc, getDoc, getDocFromCache, setDoc, collection, getDocs, query, orderBy, limit, updateDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 import { subjects, days, weeks, phases, rules, faqs, levels, badgesData } from './data.js';
-import { STORY, LORE, QUOTES, scene } from './story.js';
+import { STORY, LORE, QUOTES, TAPS, STREAK_LINES, scene } from './story.js';
 
 const ADMIN = 'wukong227472@gmail.com';
 const VAPID = 'BOJ6j0aJ-qouK7w94Tv3pRo3NE3nFHnFvgVbHdJdCr4Q3JwkRoqwXvPahFUJ_YT7xuTSFFV45GI9cqwJktGByc8';
 const TABS = ['journey', 'chapters', 'stats', 'board', 'guide'];
 const THEMES = ['dusk', 'light', 'cyber', 'nord', 'amoled'];
 
-// 🚀 DATE LOCK SYSTEM (21 DEC 2026 to 3 FEB 2027)
-const START_DATE = new Date('2026-12-21T00:00:00').getTime();
-const END_DATE = new Date('2027-02-03T23:59:59').getTime();
+// 🚀 DATE LOCK SYSTEM (25 DEC 2026 to 7 FEB 2027)
+const START_DATE = new Date('2026-12-25T00:00:00').getTime();
+const END_DATE = new Date('2027-02-07T23:59:59').getTime();
 
 function getActiveDay() {
   const now = Date.now();
@@ -24,9 +24,22 @@ const peekDay = () => ACTIVE_DAY > 0 && ACTIVE_DAY < 45 ? ACTIVE_DAY + 1 : 0;
 const dateOf = n => new Date(START_DATE + (n - 1) * 864e5).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 
 const isBuf = d => !d.q1 && !d.q2;
-const countDays = days.filter(d => !isBuf(d)).length; // 41
+const countDays = days.filter(d => !isBuf(d)).length;
 
-const TARGET = "Read the chapters, do NCERT questions, and revise your notes.";
+const TARGET = "Read the chapters and do the NCERT questions.";
+
+const STREAK_MILESTONES = [2, 3, 5, 7, 10, 14, 21, 30, 45];
+const STREAK_MSGS = {
+  2: 'Two days! The flame caught.',
+  3: 'Three days. A habit is forming.',
+  5: 'Five days! The Haze is nervous.',
+  7: 'A full week! Luma’s flame is roaring.',
+  10: 'Ten days. You are on a streak.',
+  14: 'Two weeks straight. This is rare.',
+  21: 'Three weeks! Discipline is your weapon.',
+  30: 'Thirty days! The summit is in sight.',
+  45: 'Forty-five days. You did it.'
+};
 
 const REALMS = [
   ['🏕️', 'Base Camp', 'Pack light and think big. Every legend starts at the foot of the mountain.'],
@@ -38,7 +51,6 @@ const REALMS = [
   ['🏔️', 'Summit of 95', 'Nothing new now. Sharpen what you know and walk into the light.']
 ];
 const CHEERS = ['Brilliant!', 'Locked in!', 'Nice one!', 'Unstoppable!', 'Clean work!', 'Boom!', 'You’re glowing!'];
-const TAPS = ['Hehe, that tickles!', 'I believe in you. Keep climbing.', 'Water break? Then back to the mountain.', 'You plus me plus 45 days. Unstoppable.', 'Every quest you clear makes me glow.'];
 
 const RELICS = [...badgesData,
   ...REALMS.map((r, i) => ({ id: 'realm' + i, icon: r[0], name: r[1] + ' Keeper', desc: 'Clear every day in ' + r[1] }))];
@@ -53,9 +65,20 @@ const wide = () => matchMedia('(min-width:960px)').matches;
 const allCh = Object.values(subjects).flat();
 const bar = (k, t) => `<div class="bar"><i style="width:${t ? Math.round(k / t * 100) : 0}%"></i></div>`;
 
+/* ---------- time-of-day ---------- */
+function timeOfDay() {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 12) return 'morning';
+  if (h >= 12 && h < 17) return 'day';
+  if (h >= 17 && h < 20) return 'evening';
+  return 'night';
+}
+function applyTimeOfDay() { document.body.dataset.time = timeOfDay(); }
+
 /* ---------- state ---------- */
 let user = null, tab = 'journey', sel = 0, canSave = false, timer;
-const fresh = () => ({ chapters: {}, days: {}, notes: {}, q: {}, streak: 0, lastActive: null, streakFreeze: 2, badges: [], intro: false, lantern: null, bonus: 0, focus: 0, lanternCount: 0, earlyBird: false, nightOwl: false, satDone: false, sunDone: false });
+let chFilter = 'all', chQuery = '';
+const fresh = () => ({ chapters: {}, days: {}, q: {}, streak: 0, lastActive: null, streakFreeze: 2, badges: [], intro: false, lantern: null, bonus: 0, focus: 0, lanternCount: 0, earlyBird: false, nightOwl: false, satDone: false, sunDone: false, comboCount: 0, lastQAt: 0, lastQKey: '' });
 let P = fresh();
 
 const isDone = n => !!P.days['day' + n];
@@ -88,26 +111,26 @@ const relicOK = id => {
   if (id === 'streak_7') return P.streak >= 7;
   if (id === 'streak_30') return P.streak >= 30;
   if (id === 'finish_45') return dn() === countDays;
-  if (id === 'scribe') return Object.values(P.notes).some(Boolean);
-  if (id === 'focus5') return (P.focus || 0) >= 125;
+  if (id === 'streak_2') return P.streak >= 2;
+  if (id === 'streak_5') return P.streak >= 5;
+  if (id === 'streak_10') return P.streak >= 10;
+  if (id === 'streak_20') return P.streak >= 20;
   if (id === 'streak_3') return P.streak >= 3;
   if (id === 'streak_14') return P.streak >= 14;
   if (id === 'streak_21') return P.streak >= 21;
   if (id === 'streak_45') return P.streak >= 45;
-  if (id === 'sst_master') return subjects["Social Science"].every(c => P.chapters[c]);
-  if (id === 'eng_master') return [...subjects["English: First Flight"], ...subjects["English: Footprints Without Feet"]].every(c => P.chapters[c]);
-  if (id === 'math_half') return subjects.Maths.filter(c => P.chapters[c]).length >= 7;
-  if (id === 'sci_half') return subjects.Science.filter(c => P.chapters[c]).length >= 7;
   if (id === 'focus1') return (P.focus || 0) >= 25;
+  if (id === 'focus5') return (P.focus || 0) >= 125;
   if (id === 'focus10') return (P.focus || 0) >= 250;
   if (id === 'focus15') return (P.focus || 0) >= 375;
   if (id === 'focus20') return (P.focus || 0) >= 500;
   if (id === 'focus30') return (P.focus || 0) >= 750;
+  if (id === 'sst_master') return subjects["Social Science"].every(c => P.chapters[c]);
+  if (id === 'eng_master') return [...subjects["English: First Flight"], ...subjects["English: Footprints Without Feet"]].every(c => P.chapters[c]);
+  if (id === 'math_half') return subjects.Maths.filter(c => P.chapters[c]).length >= 7;
+  if (id === 'sci_half') return subjects.Science.filter(c => P.chapters[c]).length >= 7;
   if (id === 'lantern_7') return (P.lanternCount || 0) >= 7;
   if (id === 'lantern_30') return (P.lanternCount || 0) >= 30;
-  if (id === 'notes_5') return Object.values(P.notes).filter(Boolean).length >= 5;
-  if (id === 'notes_10') return Object.values(P.notes).filter(Boolean).length >= 10;
-  if (id === 'notes_25') return Object.values(P.notes).filter(Boolean).length >= 25;
   if (id === 'ch20') return chN() >= 20;
   if (id === 'ch40') return chN() >= 40;
   if (id === 'ch60') return chN() >= 60;
@@ -203,13 +226,25 @@ function nextM() {
   if (o.share) $('#msh').onclick = wa;
   if (o.cancel) $('#mno').onclick = nextM;
 }
-const intro = () => STORY.forEach(([icon, title, text, sc], k) => modal({ icon, scene: sc, title, text: text.replace('{n}', raw()), type: 1, btn: k < 2 ? 'Next' : 'Begin the ascent', ok: k === 2 ? () => { P.intro = true; save(); } : null }));
+const intro = () => STORY.forEach(([icon, title, text, sc], k) => modal({ icon, scene: sc, title, text: text.replace('{n}', raw()), type: 1, btn: k < STORY.length - 1 ? 'Next' : 'Begin the ascent', ok: k === STORY.length - 1 ? () => { P.intro = true; save(); } : null }));
 
 /* ---------- streak ---------- */
+function celebrateStreak() {
+  for (let i = 0; i < 4; i++) setTimeout(() => boom(true), i * 350);
+  sfx.win();
+  modal({
+    icon: '🔥',
+    title: `${P.streak}-day streak!`,
+    text: STREAK_MSGS[P.streak] || 'Keep the flame alive.',
+    btn: 'Keep the flame alive'
+  });
+}
+
 function touch() {
   const today = new Date().toDateString();
   if (P.lastActive === today) return;
   const wasHazy = hazy();
+  const prevStreak = P.streak;
   const g = P.lastActive ? Math.round((new Date(today) - new Date(P.lastActive)) / 864e5) : 0, miss = g - 1;
   if (!P.lastActive || !P.streak) P.streak = 1;
   else if (g <= 1) P.streak++;
@@ -217,14 +252,26 @@ function touch() {
   else { P.streak = 1; toast('Fresh start. Day one of a new streak.'); }
   if (P.streak % 7 === 0) { P.streakFreeze = Math.min(3, P.streakFreeze + 1); toast('❄️ 7-day streak! Freeze earned.'); }
   P.lastActive = today; if (wasHazy) toast('🌤️ The Haze lifts. Luma’s glow is back!');
-  if (P.streak > 1) toast(`🔥 ${P.streak}-day streak!`);
+  if (P.streak > prevStreak && STREAK_MILESTONES.includes(P.streak)) celebrateStreak();
+  else if (P.streak > 1) toast(`🔥 ${P.streak}-day streak!`);
 }
+
 function hud() {
   const L = lvl(chN());
-  $('#sn').textContent = streakNow(); $('#fz').textContent = P.streakFreeze;
+  const s = streakNow();
+  $('#sn').textContent = s; $('#fz').textContent = P.streakFreeze;
   $('#lv').textContent = 'L' + (L + 1); $('#lv').title = levels[L];
   document.body.classList.toggle('hz', hazy());
   document.documentElement.style.setProperty('--ls', (1 + dn() / countDays * .7).toFixed(2));
+  document.documentElement.style.setProperty('--streak', Math.min(1, s / 30).toFixed(2));
+  const chip = document.querySelector('.chip');
+  if (chip) {
+    chip.classList.toggle('streak-chip', true);
+    chip.classList.toggle('streak-hot', s >= 3 && s < 7);
+    chip.classList.toggle('streak-fire', s >= 7 && s < 21);
+    chip.classList.toggle('streak-blaze', s >= 21 && s < 45);
+    chip.classList.toggle('streak-legend', s >= 45);
+  }
 }
 
 /* ---------- save ---------- */
@@ -269,6 +316,14 @@ function tickQ(n, k, el) {
   if (on) {
     if (el) fx(el, all && !was ? '+110 XP' : '+10 XP');
     vib(12); touch();
+    const now = Date.now();
+    const qKey = n + ':' + k;
+    if (!was && P.lastQAt && now - P.lastQAt < 600000 && P.lastQKey && P.lastQKey !== qKey) {
+      P.comboCount = (P.comboCount || 0) + 1;
+      P.bonus = (P.bonus || 0) + 20;
+      toast('⚡ Combo! +20 bonus XP');
+    }
+    P.lastQAt = now; P.lastQKey = qKey;
     const h = new Date().getHours();
     if (h < 7) P.earlyBird = true;
     if (h >= 23) P.nightOwl = true;
@@ -324,6 +379,28 @@ function cancelHold() {
   hold = null;
 }
 
+/* ---------- next up ---------- */
+function nextUp() {
+  if (ACTIVE_DAY === 0) return null;
+  const today = ACTIVE_DAY;
+  if (!isDone(today)) {
+    const d = days[today - 1];
+    if (isBuf(d)) return { n: today, text: '☕ Rest day — read the note', left: 0, today: true };
+    const qs = quests(d);
+    const left = qs.filter(([k]) => !qOn(today, k)).length;
+    const text = qs.map(([, , t]) => t).join(' · ');
+    return { n: today, text, left, today: true };
+  }
+  const pd = peekDay();
+  if (pd && !isDone(pd)) {
+    const d = days[pd - 1];
+    if (isBuf(d)) return { n: pd, text: '☕ Rest day tomorrow', left: 0, peek: true };
+    const qs = quests(d);
+    return { n: pd, text: qs.map(([, , t]) => t).join(' · '), left: qs.length, peek: true };
+  }
+  return null;
+}
+
 /* ---------- day sheet ---------- */
 const mark = () => document.querySelectorAll('.node').forEach(n => n.classList.toggle('sel', +n.dataset.sel === sel));
 function status() {
@@ -349,7 +426,8 @@ function openSheet(n, scroll) {
       ? `<button class="q${qOn(n, k) ? ' on' : ''}" data-q="${k}" aria-pressed="${qOn(n, k)}"><i class="tick"></i><span><small>${l}</small>${esc(t)}</span></button>`
       : `<div class="q lockq"><i class="tick"></i><span><small>${l}</small>${esc(t)}</span></div>`).join('');
     const noteHtml = d.note ? `<p class="muted" style="font-size:.85rem;text-align:center;margin:8px 0">${esc(d.note)}</p>` : '';
-    body = `<p class="whisper">“${LORE[i][2 + (n - weeks[i].from) % 3]}” <small>Luma</small></p>
+    const whisper = LORE[i][2 + (n - weeks[i].from) % 6];
+    body = `<p class="whisper">“${whisper}” <small>Luma</small></p>
       ${live ? '<p class="holdhint">Hold a quest for ½ sec to complete it.</p>' : ''}
       ${questHtml}
       ${noteHtml}
@@ -366,12 +444,13 @@ function closeSheet() { sheet.classList.remove('open'); scrim.classList.remove('
 
 /* ---------- views ---------- */
 function say() {
-  if (ACTIVE_DAY === 0) return "The mountain is sleeping. Return on December 21st, 2026 to light the first star.";
+  if (ACTIVE_DAY === 0) return "The mountain is sleeping. Return on December 25th, 2026 to light the first star.";
   const f = front(), n = raw(), s = streakNow(), i = realmOf(Math.min(f, 45));
   if (f > 45) return `You did it, ${n}. The Lantern is whole and the Haze is gone. I have never glowed this bright.`;
   if (hazy()) return `The Haze crept in while you were away, ${n}. One quest pushes it back. Just one.`;
   if (isDone(f) && peekDay()) return `Day ${f} is cleared, ${n}. Peek at Day ${peekDay()} tonight so tomorrow starts fast.`;
   if (!dn() && !Object.values(P.q).some(Boolean)) return `Hi ${n}! Hold Day 1’s quests and let’s relight the very first star together.`;
+  if (s >= 3 && Math.random() < 0.5) return pick(STREAK_LINES).replace('{s}', s);
   return [`Day ${f} is waiting, ${n}. ${REALMS[i][2]}`, s > 1 ? `${s} days in a row. My flame is dancing!` : `One quest at a time, ${n}. That’s how the Lantern gets relit.`, `${countDays - dn()} active days still dark. Let’s light another.`][(new Date().getDate() + f) % 3];
 }
 
@@ -379,13 +458,13 @@ function vJourney() {
   const f = front(), c = chN(), L = lvl(c);
   const isBufDay = f > 0 && isBuf(days[f - 1]);
   const next = isDone(f) && peekDay() ? peekDay() : 0;
-  
+
   if (ACTIVE_DAY === 0) {
     const diff = Math.ceil((START_DATE - Date.now()) / (1000 * 60 * 60 * 24));
     return `<div class="lock-screen" style="display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:60vh; text-align:center;">
       <div style="font-size:6rem; margin-bottom:20px; animation: pulse 2s infinite;">🔒</div>
       <h2 style="font-size:2.5rem; margin-bottom:10px;">The Mountain is locked.</h2>
-      <p class="muted" style="font-size:1.2rem; margin-bottom:20px;">The Sprint45 journey begins on <strong>December 21st, 2026</strong>.</p>
+      <p class="muted" style="font-size:1.2rem; margin-bottom:20px;">The Sprint45 journey begins on <strong>December 25th, 2026</strong>.</p>
       <div style="padding:12px 24px; border-radius:99px; border:1px dashed var(--acc); color:var(--acc); font-weight:800; font-size:1.2rem;">${diff <= 1 ? 'Starts tomorrow' : `Starts in ${diff} days`}</div>
     </div>`;
   }
@@ -404,11 +483,24 @@ function vJourney() {
     const k = ds.filter(d => isDone(d.n)).length, lk = w.from > (peekDay() || ACTIVE_DAY);
     return `<section class="realm${realmDone(i) ? ' clear' : ''}${lk ? ' lk' : ''}"><header><figure class="sc-wrap">${scene(i, 'b')}${lk ? `<span class="lkb">🔒 Opens ${dateOf(w.from)}</span>` : ''}</figure><div class="rt"><span class="re">${REALMS[i][0]}</span><div><h3>${REALMS[i][1]}</h3><p>${REALMS[i][2]}</p></div><b>${k}/${ds.filter(d=>!isBuf(d)).length}</b></div></header><div class="map" style="height:${H}px"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none">${segs}</svg>${nodes}</div></section>`;
   }).join('');
-  
+
   const btnLabel = isBufDay ? '☕ Rest day — see note' : (next ? `👀 Plan tomorrow: Day ${next}` : isDone(f) ? 'Revisit the summit' : dn() ? `Continue Day ${f}` : 'Start Day 1');
   const btnTarget = next || Math.min(f, 45);
-  
+
+  const todayStr = dateOf(ACTIVE_DAY);
+  const nu = nextUp();
+  const nextHtml = nu ? `<div class="nextup">
+    <div><small>${nu.today ? 'Today' : nu.peek ? 'Tomorrow · peek' : `Day ${nu.n}`}</small><b>${esc(nu.text)}</b></div>
+    <span class="nbadge">${nu.today ? (nu.left === 0 ? '✓ done' : nu.left === 1 ? '1 left' : nu.left + ' left') : 'plan ahead'}</span>
+  </div>` : '';
+
   return `<section class="hero"><div class="luma" id="luma" role="button" aria-label="Tap Luma"></div><p class="bubble"></p></section>
+  <div class="today-pill-row">
+    <span class="today-pill">📅 <b>${todayStr}</b></span>
+    <span class="today-pill">⚡ <b>Day ${ACTIVE_DAY}</b></span>
+    <span class="today-pill">✅ <b>${dn()}/${countDays}</b> cleared</span>
+  </div>
+  ${nextHtml}
   <section class="row3">
     <div class="st"><small>Level ${L + 1}</small><b>${levels[L]}</b>${bar(L < 8 ? c % 10 : 1, L < 8 ? 10 : 1)}<small>${L < 8 ? `${10 - c % 10} to ${levels[L + 1]}` : 'Max level'}</small></div>
     <div class="st"><small>Days cleared</small><b>${dn()}<small>/${countDays}</small></b>${bar(dn(), countDays)}</div>
@@ -419,11 +511,18 @@ function vJourney() {
 }
 
 function vChapters() {
-  return `<h2>Chapter vault</h2><p class="muted">${chN()} of 80 collected. Tick a chapter after its NCERT practice. Tap ✎ to jot notes. <br><small style="color:var(--acc)">Note: Chapters no longer give XP. XP is earned by completing Daily Quests.</small></p>` +
-    Object.entries(subjects).map(([s, list]) => {
-      const k = list.filter(x => P.chapters[x]).length;
-      return `<section class="sub"><header class="row"><h3>${s}</h3><b>${k}/${list.length}</b></header>${bar(k, list.length)}<div class="chs">${list.map(x => `<div class="ch${P.chapters[x] ? ' on' : ''}"><button class="chk" data-ch="${esc(x)}" aria-pressed="${!!P.chapters[x]}"><i class="tick"></i>${esc(x)}</button><button class="nb" data-note="${esc(x)}" aria-label="Notes for ${esc(x)}">${P.notes[x] ? '📝' : '✎'}</button></div>`).join('')}</div></section>`;
-    }).join('');
+  const total = chN();
+  const subBtns = [['all','All'], ['Maths','Maths'], ['Science','Science'], ['Social Science','SST'], ['English: First Flight','Eng · FF'], ['English: Footprints Without Feet','Eng · FP']]
+    .map(([v, l]) => `<button data-sub="${v}"${chFilter === v ? ' class="on"' : ''}>${l}</button>`).join('');
+  return `<h2>Chapter vault</h2><p class="muted">${total} of 80 collected. Tick a chapter after its NCERT practice. <br><small style="color:var(--acc)">Note: Chapters don’t give XP. XP is earned by completing Daily Quests.</small></p>
+    <input type="search" class="ch-search" id="ch-search" placeholder="Search chapters…" value="${esc(chQuery)}">
+    <div class="ch-filters" id="ch-filters">${subBtns}</div>
+    <div id="ch-body">
+      ${Object.entries(subjects).map(([s, list]) => {
+        const k = list.filter(x => P.chapters[x]).length;
+        return `<section class="sub" data-sub="${esc(s)}"><header class="row"><h3>${s}</h3><b>${k}/${list.length}</b></header>${bar(k, list.length)}<div class="chs">${list.map(x => `<div class="ch${P.chapters[x] ? ' on' : ''}" data-name="${esc(x.toLowerCase())}"><button class="chk" data-ch="${esc(x)}" aria-pressed="${!!P.chapters[x]}"><i class="tick"></i>${esc(x)}</button></div>`).join('')}</div></section>`;
+      }).join('')}
+    </div>`;
 }
 
 function vStats() {
@@ -477,13 +576,41 @@ function render(anim) {
   view.classList.toggle('in', !!anim);
   view.innerHTML = V[tab]();
   if (tab === 'journey') { const b = $('.bubble'); if (b) anim ? typeIn(b, say()) : (b.textContent = say()); }
+  if (tab === 'chapters') {
+    setTimeout(() => {
+      const s = $('#ch-search');
+      const applyFilter = () => {
+        const q = (s?.value || '').toLowerCase();
+        chQuery = s?.value || '';
+        document.querySelectorAll('#ch-body .ch').forEach(ch => {
+          const name = ch.querySelector('.chk').textContent.toLowerCase();
+          const sub = ch.closest('.sub').dataset.sub;
+          const ok = (chFilter === 'all' || chFilter === sub) && (!q || name.includes(q));
+          ch.style.display = ok ? '' : 'none';
+        });
+        document.querySelectorAll('#ch-body .sub').forEach(sub => {
+          const any = Array.from(sub.querySelectorAll('.ch')).some(ch => ch.style.display !== 'none');
+          sub.style.display = any ? '' : 'none';
+        });
+      };
+      if (s) s.oninput = applyFilter;
+      document.querySelectorAll('#ch-filters [data-sub]').forEach(b => {
+        b.onclick = () => {
+          chFilter = b.dataset.sub;
+          document.querySelectorAll('#ch-filters [data-sub]').forEach(x => x.classList.toggle('on', x.dataset.sub === chFilter));
+          applyFilter();
+        };
+      });
+      applyFilter();
+    }, 0);
+  }
   if (tab === 'board') loadBoard();
   if (tab === 'admin') loadAdmin();
   hud();
 }
 function go(t) {
   const isAdm = t === 'admin' && user?.email === ADMIN;
-  if (ACTIVE_DAY === 0 && t !== 'journey' && !isAdm) { toast("The mountain is locked until Dec 21, 2026."); return; }
+  if (ACTIVE_DAY === 0 && t !== 'journey' && !isAdm) { toast("The mountain is locked until Dec 25, 2026."); return; }
   tab = t; closeSheet();
   document.body.classList.toggle('jy', t === 'journey');
   render(true);
@@ -491,14 +618,32 @@ function go(t) {
   scrollTo(0, 0);
 }
 
-/* ---------- notes, PDF, push ---------- */
-function note(c) {
-  modal({ icon: '📝', title: 'Notes', text: esc(c), btn: 'Save note', cancel: 1,
-    html: '<textarea id="nt" maxlength="2000" placeholder="Formulas, mistakes, key points…"></textarea>',
-    init: () => { $('#nt').value = P.notes[c] || ''; },
-    ok: () => { P.notes[c] = $('#nt').value; after(snap()); toast('Note saved. Future you says thanks.'); if (tab === 'chapters') render(); } });
+/* ---------- export / import ---------- */
+function exportProgress() {
+  const data = { app: 'Sprint45', version: '1.0.2', exportedAt: new Date().toISOString(), progress: P };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `sprint45-backup-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('Backup saved to your downloads!');
+}
+function importProgress(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (!data || !data.progress) throw new Error('Missing progress');
+      P = { ...fresh(), ...data.progress, chapters: data.progress.chapters || {}, days: data.progress.days || {}, q: data.progress.q || {}, badges: data.progress.badges || [] };
+      save(); go('journey'); render(); hud();
+      toast('Progress restored from backup!');
+    } catch (e) { toast('Couldn’t read that file. Use a Sprint45 backup JSON.'); }
+  };
+  reader.readAsText(file);
 }
 
+/* ---------- PDF / push ---------- */
 async function pdf() {
   toast('Preparing your report…');
   if (!window.html2pdf) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'; s.onload = ok; s.onerror = no; document.head.append(s); }).catch(() => {});
@@ -526,14 +671,15 @@ async function push(ask) {
   } catch { ask && toast('Couldn’t enable reminders. Check the VAPID key in app.js.'); }
 }
 
-/* ---------- focus timer (pause / resume) ---------- */
+/* ---------- focus timer (pause / resume + auto-pause on tab hide) ---------- */
 function focus() {
   let remaining = 25 * 60 * 1000;
   let state = 'idle';
   let endAt = 0;
   let interval = null;
+  let banner = null;
   const fmt = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
-  
+
   function paint() {
     const clk = $('#clk'), btn = $('#pomo-btn'), stat = $('#pomo-stat');
     if (!clk || !btn) return;
@@ -541,12 +687,25 @@ function focus() {
     else if (state === 'running') { clk.textContent = fmt(Math.max(0, endAt - Date.now())); btn.textContent = 'Pause'; if (stat) stat.textContent = 'Focusing…'; }
     else if (state === 'paused') { clk.textContent = fmt(remaining); btn.textContent = 'Resume'; if (stat) stat.textContent = 'Paused'; }
   }
-  
+  function pauseForHidden() {
+    if (document.hidden && state === 'running') {
+      state = 'paused'; remaining = Math.max(0, endAt - Date.now());
+      clearInterval(interval); interval = null; paint();
+      if (!banner) {
+        banner = document.createElement('div'); banner.className = 'focus-banner';
+        banner.textContent = '⏸ Focus paused — come back to resume';
+        document.body.append(banner);
+      }
+    }
+  }
+  function removeBanner() { if (banner) { banner.remove(); banner = null; } }
+
   function tickFn() {
     if (state !== 'running') return;
     const left = endAt - Date.now();
     if (left <= 0) {
-      clearInterval(interval); interval = null;
+      clearInterval(interval); interval = null; removeBanner();
+      document.removeEventListener('visibilitychange', pauseForHidden);
       state = 'done';
       const prevSnap = snap();
       P.bonus = (P.bonus || 0) + 15; P.focus = (P.focus || 0) + 25;
@@ -566,7 +725,7 @@ function focus() {
     }
     paint();
   }
-  
+
   modal({
     icon: '⏳',
     title: 'Lantern focus',
@@ -577,21 +736,24 @@ function focus() {
     btn: 'Close',
     init: () => {
       paint();
+      document.addEventListener('visibilitychange', pauseForHidden);
       $('#pomo-btn').onclick = () => {
         if (state === 'idle') {
           state = 'running'; endAt = Date.now() + remaining; sfx.on();
           clearInterval(interval); interval = setInterval(tickFn, 250);
+          if (banner) removeBanner();
         } else if (state === 'running') {
           state = 'paused'; remaining = Math.max(0, endAt - Date.now());
           clearInterval(interval); interval = null; sfx.tap();
         } else if (state === 'paused') {
           state = 'running'; endAt = Date.now() + remaining; sfx.on();
           interval = setInterval(tickFn, 250);
+          removeBanner();
         }
         paint();
       };
     },
-    ok: () => { clearInterval(interval); interval = null; }
+    ok: () => { clearInterval(interval); interval = null; removeBanner(); document.removeEventListener('visibilitychange', pauseForHidden); }
   });
 }
 
@@ -600,7 +762,6 @@ view.addEventListener('click', e => {
   const c = s => e.target.closest(s); let b;
   if (b = c('[data-sel]')) { sfx.tap(); vib(8); openSheet(+b.dataset.sel, b.hasAttribute('data-scroll')); }
   else if (b = c('[data-ch]')) tickC(b.dataset.ch, b);
-  else if (b = c('[data-note]')) note(b.dataset.note);
   else if (b = c('[data-ban]')) updateDoc(doc(db, 'users', b.dataset.ban), { banned: b.dataset.b !== '1' }).then(() => { toast('User updated.'); loadAdmin(); }).catch(() => toast('Couldn’t update this user.'));
   else if (b = c('[data-lantern]')) lantern(b);
   else if (b = c('[data-wa]')) wa();
@@ -645,19 +806,28 @@ function setTheme(t) {
   document.documentElement.dataset.theme = t; store.set('theme', t); $('#theme').value = t;
   $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
 }
+function setRM(on) {
+  document.documentElement.classList.toggle('rm', on);
+  store.set('rm', on ? '1' : '0');
+  const cb = $('#rm'); if (cb) cb.checked = on;
+}
 setTheme(store.get('theme'));
+setRM(store.get('rm') === '1');
 $('#theme').onchange = e => setTheme(e.target.value);
+$('#rm').onchange = e => setRM(e.target.checked);
 $('#snd').checked = store.get('snd') !== '0';
 $('#snd').onchange = e => { store.set('snd', e.target.checked ? '1' : '0'); sfx.on(); };
 $('#av').onclick = e => { e.stopPropagation(); $('#menu').hidden = !$('#menu').hidden; };
 document.addEventListener('click', e => { if (!e.target.closest('#menu')) $('#menu').hidden = true; });
 $('#notif').onclick = () => push(true);
+$('#exp').onclick = () => { $('#menu').hidden = true; exportProgress(); };
+$('#imp-file').onchange = e => { const f = e.target.files[0]; if (f) { importProgress(f); e.target.value = ''; } $('#menu').hidden = true; };
 $('#pdf').onclick = pdf;
 $('#adm').onclick = () => { $('#menu').hidden = true; go('admin'); };
 $('#out').onclick = () => { $('#menu').hidden = true; signOut(auth); };
 $('#google-btn').onclick = () => signInWithPopup(auth, googleProvider).catch(e => toast(e.code === 'auth/popup-closed-by-user' ? 'Sign-in cancelled.' : 'Sign-in failed. Please try again.'));
 
-/* ---------- offline, install, share, lantern, focus, Luma companion ---------- */
+/* ---------- offline, install, share, lantern, Luma companion ---------- */
 const net = () => { $('#net').hidden = navigator.onLine; };
 addEventListener('online', () => { net(); toast('Back online. Syncing your progress…'); });
 addEventListener('offline', net); net();
@@ -726,6 +896,7 @@ function enterCheck() {
 }
 let lastDay = ACTIVE_DAY;
 function dayTick() {
+  applyTimeOfDay();
   const a = getActiveDay(); if (a === lastDay) return;
   const was = lastDay; lastDay = ACTIVE_DAY = a;
   if (!user || a < was) return;
@@ -737,9 +908,8 @@ function dayTick() {
 setInterval(dayTick, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) dayTick(); });
 
-$('#rst').onclick = () => { $('#menu').hidden = true; modal({ icon: '♻️', title: 'Reset your progress?', text: 'This clears your days, chapters, quests, XP, streak and relics. Your notes stay. It cannot be undone.', btn: 'Reset', cancel: 1, ok: () => {
-  ['days', 'chapters', 'q'].forEach(k => Object.keys(P[k]).forEach(x => { P[k][x] = false; }));
-  Object.assign(P, { streak: 0, lastActive: null, streakFreeze: 2, badges: [], intro: false, lantern: null, bonus: 0, focus: 0, seen: 0, lanternCount: 0, earlyBird: false, nightOwl: false, satDone: false, sunDone: false });
+$('#rst').onclick = () => { $('#menu').hidden = true; modal({ icon: '♻️', title: 'Reset your progress?', text: 'This clears your days, chapters, quests, XP, streak and relics. It cannot be undone.', btn: 'Reset', cancel: 1, ok: () => {
+  Object.assign(P, fresh());
   save(); go('journey'); toast('Progress reset. Fresh mountain!'); intro();
 } }); };
 
@@ -755,24 +925,25 @@ onAuthStateChanged(auth, async u => {
   user = u; canSave = false; sel = 0; P = fresh(); mq.length = 0; closeSheet();
   $('#login').hidden = !!u; $('#app').hidden = !u; hideSplash();
   if (!u) { document.body.classList.remove('hz', 'so'); return; }
-  
+  applyTimeOfDay();
+
   const adm = u.email === ADMIN;
   $('#adm').hidden = !adm; $('#rst').hidden = false;
-  
+
   $('#av').innerHTML = u.photoURL ? `<img src="${esc(u.photoURL)}" referrerpolicy="no-referrer" alt="">` : esc((u.displayName || 'S')[0]);
   $('#mn').textContent = u.displayName || 'Explorer'; $('#me').textContent = u.email || '';
-  
+
   const ref = doc(db, 'users', u.uid); let s;
   try { s = await Promise.race([getDoc(ref), new Promise((_, no) => setTimeout(no, 4500))]); }
   catch { try { s = await getDocFromCache(ref); } catch {} }
   if (user !== u) return;
-  
+
   if (!s) toast(navigator.onLine ? 'Couldn’t load your progress. Check your connection.' : 'You’re offline and this device has no saved progress yet.');
   else {
     if (s.exists()) {
       const d = s.data(), p = d.progress || {};
       if (d.banned) { await signOut(auth); modal({ icon: '🚫', title: 'Account paused', text: 'The admin has paused this account. Contact them to get back on the mountain.' }); return; }
-      P = { ...fresh(), ...p, chapters: p.chapters || {}, days: p.days || {}, notes: p.notes || {}, q: p.q || {}, badges: p.badges || [], streakFreeze: p.streakFreeze ?? 2 };
+      P = { ...fresh(), ...p, chapters: p.chapters || {}, days: p.days || {}, q: p.q || {}, badges: p.badges || [], streakFreeze: p.streakFreeze ?? 2 };
     }
     canSave = true;
   }
