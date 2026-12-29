@@ -1,18 +1,22 @@
-// Story, scenes and Luma’s voice for Sprint45. Pure data plus one SVG builder; no app state.
+// Sprint45 · Story, scenes, Luma’s voice. Made by Wukong.
+// Pure data + one SVG builder. No app state here.
 
 export const STORY = [
-  ['🏔️', 'The Haze', 'Long ago the Sunrise Lantern lit this whole mountain. Then the Haze rolled in, a grey fog that whispers “tomorrow”, and the Lantern shattered into 45 stars.', 6],
-  ['🔥', 'Meet Luma', 'I’m Luma, the last spark of the Lantern. Every day you clear relights one star and pushes the Haze back. Skip a day and it creeps closer, but I will never leave.', null],
-  ['💎', 'Streaks are the secret', 'Tick every day and your streak becomes a flame. Three, seven, twenty-one days — each is a milestone, and each makes the Haze retreat faster. Break the streak, and the Haze returns.', null],
-  ['🗺️', '45 stars. 7 realms.', 'Seven realms stand between you and the Summit of 95. Clear your quests, collect chapters, relight the Lantern. Ready, {n}?', 0],
-  ['🔥', 'Hold. Don’t tap.', 'A tap is not enough. Hold each quest for half a second until the bar fills. This is the mountain’s way of saying: mean it.', null]
+  ['🏔️', 'The Haze', 'Long ago, one mountain held a Sunrise Lantern — 45 stars that lit the whole climb. Then the Haze came. A grey fog that whispers “tomorrow, tomorrow” and eats every promise you don’t keep.', 6],
+  ['🔥', 'Meet Luma', 'I am Luma, the last spark of the Lantern. Every day you clear relights one star. Skip a day, and the Haze creeps closer. I never leave you — even when you leave me.', null],
+  ['💎', 'The 45 stars', 'There are 45 stars and 45 days. Each day has quests. Clear them and a star comes back. Let them go and the Haze gets a little louder.', null],
+  ['🗺️', 'Seven realms', 'The mountain is split into seven realms: Base Camp, Ember Bridge, Whisper Forest, Prism Caves, Frost Ridge, Storm Gate, and the Summit of 95. Each realm is a week.', 0],
+  ['🔥', 'Streaks are fire', 'Come every day and your streak grows — from a spark to a bonfire. Break the streak and the Haze rushes in. Miss a day? Freezes save you. But nothing saves you from missing three.', null],
+  ['✋', 'Hold. Don’t tap.', 'A tap is not enough. Hold every quest and every chapter for half a second until the bar fills. The mountain respects commitment, not reflex.', null],
+  ['🏔️', 'The Summit of 95', 'At the top is the Summit of 95. Eighty chapters, forty-five days, one paper. Everything you practice here will be tested there.', null],
+  ['✨', 'Ready, {n}?', 'Tap Begin and light the very first star. Luma is waiting.', 6]
 ];
 
 export const LORE = [
   ['Snow squeaks under your boots. Far above, the Haze hums its favourite song: tomorrow, tomorrow. Luma cups its flame. “Day 1 is all we need.”',
     'The tents are pitched and the first stars glow behind you. The Haze steps back. It has never liked momentum.',
     'Pack light. Think big.', 'A tidy start beats a heroic one.', 'Camp is warm. The climb is better.',
-    'The first night is always the hardest.', 'Snow remembers every boot that climbed.', 'The Haze sleeps at dawn. Work while it sleeps.'],
+    'The first night is the hardest.', 'Snow remembers every boot that climbs.', 'The Haze sleeps at dawn. Work while it sleeps.'],
   ['A rope bridge sways over a river of embers. Every plank is an equation, every knot a reaction. Balance both sides and don’t look down.',
     'You crossed without dropping a single plank. Behind you the bridge glows, and the Haze loses another valley.',
     'Balance the equation, balance the day.', 'Steady feet. Steady hands.', 'Embers fade for those who keep moving.',
@@ -21,7 +25,7 @@ export const LORE = [
     'The whispers melt into birdsong. You learned the forest’s secret: confidence is built one practice question at a time.',
     'That whisper is only an echo.', 'Practice quiets doubt faster than worry.', 'Follow the fireflies. They know the way.',
     'The trees whisper louder when you sit still.', 'Find a clearing. Finish a chapter there.', 'Birdsong means you’re on track.'],
-  ['Crystals bend every ray into colour, and each one shows a mistake you once made. Open your Error Notebook. It is the treasure map.',
+  ['Crystals bend every ray into colour, and each one shows a mistake you once made. Open your error notebook. It is the treasure map.',
     'Light bends, but you didn’t. Every mistake you fixed is now a crystal in your pocket.',
     'Fix it once, own it forever.', 'A fixed mistake is worth two right answers.', 'Follow the rainbow, solve the ratio.',
     'A fixed mistake becomes a crystal. Collect them.', 'Light bends where you bend. Straighten up.', 'The brightest crystal remembers the darkest correction.'],
@@ -45,7 +49,7 @@ export const QUOTES = [
   'Ten focused minutes beat an hour of staring.',
   'You don’t need a perfect day. You need a started one.',
   'Every solved question is a star you can’t un-light.',
-  'Mistakes are map marks. Your Error Notebook is the treasure map.',
+  'Mistakes are map marks. Your error notebook is the treasure map.',
   'Tired? Sip some water, breathe, then one more question.',
   'Future you is already proud of this session.',
   'Confidence is just evidence. Go collect some.',
@@ -69,14 +73,25 @@ export const QUOTES = [
   'Some days you sprint. Some days you just show up. Both count.',
   'Small wins stack. That is the whole trick.',
   'The paper doesn’t care how you feel. Show it what you know.',
-  'You’ve done harder things than today.'
+  'You’ve done harder things than today.',
+  'Hold the quest. Don’t tap it. Mean it.',
+  'Buffers are not days off. They are days in.',
+  'The Haze is loudest right before you start.',
+  'A completed quest is louder than a thousand plans.',
+  'Forty-five stars. One at a time.',
+  'The summit is a promise you keep to yourself.',
+  'Rest is strategy. Quitting is not.',
+  'Make today the day the Haze loses a valley.',
+  'One chapter a day is forty-five chapters you would not have otherwise.',
+  'You plus Luma plus forty-five days. Unstoppable.'
 ];
 
 export const TAPS = [
   'Hehe, that tickles!', 'I believe in you. Keep climbing.', 'Water break? Then back to the mountain.',
   'You plus me plus 45 days. Unstoppable.', 'Every quest you clear makes me glow.',
   'Your streak makes my flame taller!', 'Don’t break the chain. Break the Haze.',
-  'One more day. That’s all it takes.', 'You’re my favourite climber.', 'Hold. Don’t tap. Mean it.'
+  'One more day. That’s all it takes.', 'You’re my favourite climber.', 'Hold. Don’t tap. Mean it.',
+  'The Haze never saw you coming.', 'Two slots, one day, one star.'
 ];
 
 export const STREAK_LINES = [
@@ -85,7 +100,11 @@ export const STREAK_LINES = [
   'Your streak is {s}. Keep that flame alive!',
   '{s}-day streak. Not luck — discipline.',
   'Day {s}. Somewhere, someone quit. You didn’t.',
-  '{s} days. You are the mountain’s favourite climber.'
+  '{s} days. You are the mountain’s favourite climber.',
+  'The flame remembers every day you showed up.',
+  '{s} days. The Haze has stopped singing.',
+  'Every streak day makes the Summit a little closer.',
+  '{s} days of light. Keep the lantern burning.'
 ];
 
 /* ---------- realm scenes: one animated SVG per realm ---------- */
@@ -95,12 +114,12 @@ const pine = (x, y, s, c) => `<path d="M${x} ${f1(y - 46 * s)}L${f1(x + 14 * s)}
 const dots = (n, f) => Array.from({ length: n }, (_, k) => f(k, (k * 97 + 31) % 400, (k * 61 + 17) % 115, (-k * .45).toFixed(2))).join('');
 
 const FX = {
-  star: () => dots(16, (k, x, y, d) => `<circle class="tw" cx="${x}" cy="${y}" r="${.8 + k % 3 * .5}" fill="#fff" style="--d:${d}s"/>`),
-  ember: () => dots(12, (k, x, y, d) => `<circle class="up" cx="${x}" cy="${120 + k % 4 * 10}" r="1.6" fill="#ffb27a" style="--d:${d}s"/>`),
-  fly: () => dots(12, (k, x, y, d) => `<circle class="fl" cx="${x}" cy="${f1(40 + y * .8)}" r="2" fill="#e4ff8a" style="--d:${d}s"/>`),
-  glint: () => dots(14, (k, x, y, d) => `<circle class="tw" cx="${x}" cy="${y + 20}" r="1.8" fill="${k % 2 ? '#7ef0ff' : '#ffb3e6'}" style="--d:${d}s"/>`),
-  snow: () => dots(18, (k, x, y, d) => `<circle class="dn" cx="${x}" cy="${y}" r="${1.2 + k % 3 * .6}" fill="#fff" style="--d:${d}s"/>`),
-  rain: () => dots(22, (k, x, y, d) => `<path class="dn" d="M${x} ${y}l-3 9" stroke="#b8c4ff" stroke-width="1" opacity=".6" style="--d:${d}s"/>`)
+  star: () => dots(20, (k, x, y, d) => `<circle class="tw" cx="${x}" cy="${y}" r="${.8 + k % 3 * .5}" fill="#fff" style="--d:${d}s"/>`),
+  ember: () => dots(16, (k, x, y, d) => `<circle class="up" cx="${x}" cy="${120 + k % 4 * 10}" r="1.6" fill="#ffb27a" style="--d:${d}s"/>`),
+  fly: () => dots(16, (k, x, y, d) => `<circle class="fl" cx="${x}" cy="${f1(40 + y * .8)}" r="2" fill="#e4ff8a" style="--d:${d}s"/>`),
+  glint: () => dots(18, (k, x, y, d) => `<circle class="tw" cx="${x}" cy="${y + 20}" r="1.8" fill="${k % 2 ? '#7ef0ff' : '#ffb3e6'}" style="--d:${d}s"/>`),
+  snow: () => dots(22, (k, x, y, d) => `<circle class="dn" cx="${x}" cy="${y}" r="${1.2 + k % 3 * .6}" fill="#fff" style="--d:${d}s"/>`),
+  rain: () => dots(26, (k, x, y, d) => `<path class="dn" d="M${x} ${y}l-3 9" stroke="#b8c4ff" stroke-width="1" opacity=".6" style="--d:${d}s"/>`)
 };
 
 const PROPS = [
