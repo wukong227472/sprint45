@@ -1,3 +1,6 @@
+// Sprint45 · Made by Wukong · Open-source edition (no backend)
+// All data lives in the browser. Wukong 2026.
+
 const L = s => s.split('|');
 
 export const subjects = {
@@ -75,7 +78,7 @@ export const phases = [
 export const rules = [
   "Two slots a day|Finish both slots with same-day NCERT practice.",
   "Buffer days|Days 7, 14, 21 and 28 are rest days. No new chapters — revise or clear backlog.",
-  "Hold to complete|Hold a quest for half a second until the bar fills. A tap is not enough.",
+  "Hold to complete|Hold a quest or chapter for half a second until the bar fills. A tap is not enough.",
   "Time budget|Maths/Science ~3 hours, SST ~1.5 hours, English ~1 hour.",
   "10-minute night recap|Review today, then peek at tomorrow’s plan."
 ];
@@ -84,59 +87,132 @@ export const faqs = [
   ["What is a buffer day?", "Days 7, 14, 21 and 28 have no new chapters. They are rest days — no ticking, no counting. Use them to revise or catch up."],
   ["What happens on Days 41–45?", "Hindi final revision. These five days cover 25% → 100% of the Hindi syllabus and a complete revision."],
   ["Which chapters are not in the daily plan?", "The Age of Industrialisation (History) and Consumer Rights (Economics) are in the Chapter Vault but not scheduled in the daily slots. Study and tick them from the vault."],
-  ["How do I complete a quest?", "Hold the quest for about half a second until the bar fills. A quick tap does not complete it."],
+  ["How do I complete a quest or chapter?", "Hold it for about half a second until the bar fills. A quick tap does nothing."],
   ["How do levels work?", "Every 10 chapters completed raises your level, from Beginner to Conqueror."]
 ];
 
 export const levels = L("Beginner|Learner|Achiever|Scholar|Expert|Master|Champion|Legend|Conqueror");
 
+// 100 relics. Made by Wukong.
 export const badgesData = [
-  // Core
-  { id:'first', icon:'🌱', name:'First Step', desc:'Complete your first chapter' },
-  { id:'math_master', icon:'🧮', name:'Math Wizard', desc:'Complete all Maths chapters' },
-  { id:'sci_master', icon:'🔬', name:'Mad Scientist', desc:'Complete all Science chapters' },
-  { id:'streak_7', icon:'🔥', name:'On Fire', desc:'Maintain a 7-day streak' },
-  { id:'streak_30', icon:'⚡', name:'Unstoppable', desc:'Maintain a 30-day streak' },
-  { id:'finish_45', icon:'👑', name:'The Conqueror', desc:'Complete the entire plan' },
-  // Streak replacers (were notes relics)
-  { id:'streak_2', icon:'🕯️', name:'First Flame', desc:'Maintain a 2-day streak' },
-  { id:'streak_5', icon:'🔥', name:'Kindling', desc:'Maintain a 5-day streak' },
-  { id:'streak_10', icon:'🔥', name:'Blazing', desc:'Maintain a 10-day streak' },
-  { id:'streak_20', icon:'🌋', name:'Inferno', desc:'Maintain a 20-day streak' },
-  // Focus
-  { id:'focus1', icon:'⏱️', name:'First Spark', desc:'Finish 1 focus session' },
-  { id:'focus5', icon:'⏳', name:'Deep Diver', desc:'Finish 5 focus sessions' },
-  { id:'focus10', icon:'🧘', name:'Focused Ten', desc:'Finish 10 focus sessions' },
-  { id:'focus15', icon:'🔥', name:'Deep Work', desc:'Finish 15 focus sessions' },
-  { id:'focus20', icon:'🏛️', name:'Mind Palace', desc:'Finish 20 focus sessions' },
-  { id:'focus30', icon:'🧙', name:'Zen Master', desc:'Finish 30 focus sessions' },
-  // Streak extra
-  { id:'streak_3', icon:'🌟', name:'Spark', desc:'Maintain a 3-day streak' },
-  { id:'streak_14', icon:'🏹', name:'Fortnight', desc:'Maintain a 14-day streak' },
-  { id:'streak_21', icon:'🎯', name:'Three Weeks', desc:'Maintain a 21-day streak' },
-  { id:'streak_45', icon:'💎', name:'Unbroken', desc:'Maintain a 45-day streak' },
-  // Subject
-  { id:'sst_master', icon:'📚', name:'Historian', desc:'Complete all Social Science chapters' },
-  { id:'eng_master', icon:'📖', name:'Bookworm', desc:'Complete all English chapters' },
-  { id:'math_half', icon:'🧠', name:'Halfway Helix', desc:'7 Maths chapters done' },
-  { id:'sci_half', icon:'⚗️', name:'Lab Rat', desc:'7 Science chapters done' },
-  // Lantern
-  { id:'lantern_7', icon:'🏮', name:'Week of Light', desc:'Claim 7 daily lanterns' },
-  { id:'lantern_30', icon:'🎆', name:'Star Collector', desc:'Claim 30 daily lanterns' },
-  // Chapters
-  { id:'ch20', icon:'🥉', name:'Quarter Way', desc:'20 chapters completed' },
-  { id:'ch40', icon:'🥈', name:'Halfway', desc:'40 chapters completed' },
-  { id:'ch60', icon:'🥇', name:'Almost There', desc:'60 chapters completed' },
-  // Days
-  { id:'day10', icon:'📅', name:'First Ten', desc:'10 days cleared' },
-  { id:'day20', icon:'📆', name:'Double Ten', desc:'20 days cleared' },
-  { id:'day30', icon:'🗓️', name:'Thirty Strong', desc:'30 days cleared' },
-  { id:'day40', icon:'🏁', name:'Final Stretch', desc:'40 days cleared' },
-  // Time
-  { id:'early_bird', icon:'🌅', name:'Dawn Patrol', desc:'Complete a quest before 7 AM' },
-  { id:'night_owl', icon:'🦉', name:'Midnight Scholar', desc:'Complete a quest after 11 PM' },
-  { id:'weekend_warrior', icon:'🏋️', name:'Weekend Warrior', desc:'Tick a quest on Saturday and Sunday' },
-  // Level
-  { id:'level_5', icon:'🎓', name:'Expert', desc:'Reach level 5' },
-  { id:'all_subjects', icon:'🌟', name:'Polymath', desc:'One chapter in every subject' }
+  // CHAPTERS (10)
+  { id:'first',           cat:'Chapters', icon:'🌱', name:'First Step',     desc:'Complete your first chapter' },
+  { id:'ch10',            cat:'Chapters', icon:'🌿', name:'Sprout',         desc:'10 chapters completed' },
+  { id:'ch20',            cat:'Chapters', icon:'🥉', name:'Quarter Way',    desc:'20 chapters completed' },
+  { id:'ch30',            cat:'Chapters', icon:'🌸', name:'Bloom',          desc:'30 chapters completed' },
+  { id:'ch40',            cat:'Chapters', icon:'🥈', name:'Halfway',        desc:'40 chapters completed' },
+  { id:'ch50',            cat:'Chapters', icon:'🌟', name:'Second Wind',    desc:'50 chapters completed' },
+  { id:'ch60',            cat:'Chapters', icon:'🥇', name:'Almost There',   desc:'60 chapters completed' },
+  { id:'ch70',            cat:'Chapters', icon:'💎', name:'Final Stretch',  desc:'70 chapters completed' },
+  { id:'ch80',            cat:'Chapters', icon:'👑', name:'The Conqueror',  desc:'All 80 chapters done' },
+  { id:'math_complete',   cat:'Chapters', icon:'🧮', name:'Math Wizard',    desc:'All 14 Maths chapters' },
+  // SUBJECTS (4)
+  { id:'sci_complete',    cat:'Subjects', icon:'🔬', name:'Mad Scientist',  desc:'All 13 Science chapters' },
+  { id:'sst_complete',    cat:'Subjects', icon:'📚', name:'Historian',      desc:'All 22 Social Science chapters' },
+  { id:'english_complete',cat:'Subjects', icon:'📖', name:'Bookworm',       desc:'All 31 English chapters' },
+  { id:'all_subjects',    cat:'Subjects', icon:'🌈', name:'Polymath',       desc:'One chapter in every subject' },
+  // REALMS (8)
+  { id:'realm0',          cat:'Realms',   icon:'🏕️', name:'Base Camp Keeper',    desc:'Clear every day in Base Camp' },
+  { id:'realm1',          cat:'Realms',   icon:'🌉', name:'Ember Bridge Keeper', desc:'Clear every day in Ember Bridge' },
+  { id:'realm2',          cat:'Realms',   icon:'🌲', name:'Whisper Forest Keeper', desc:'Clear every day in Whisper Forest' },
+  { id:'realm3',          cat:'Realms',   icon:'💎', name:'Prism Caves Keeper',  desc:'Clear every day in Prism Caves' },
+  { id:'realm4',          cat:'Realms',   icon:'❄️', name:'Frost Ridge Keeper',  desc:'Clear every day in Frost Ridge' },
+  { id:'realm5',          cat:'Realms',   icon:'⛈️', name:'Storm Gate Keeper',   desc:'Clear every day in Storm Gate' },
+  { id:'realm6',          cat:'Realms',   icon:'🏔️', name:'Summit Keeper',       desc:'Clear every day on the Summit' },
+  { id:'all_realms',      cat:'Realms',   icon:'🌍', name:'Master of Realms',    desc:'Clear all 7 realms' },
+  // STREAK (14)
+  { id:'streak1',         cat:'Streak',   icon:'🕯️', name:'First Spark',   desc:'1-day streak' },
+  { id:'streak2',         cat:'Streak',   icon:'🔥', name:'First Flame',   desc:'2-day streak' },
+  { id:'streak3',         cat:'Streak',   icon:'🌟', name:'Spark',         desc:'3-day streak' },
+  { id:'streak5',         cat:'Streak',   icon:'🔥', name:'Kindling',      desc:'5-day streak' },
+  { id:'streak7',         cat:'Streak',   icon:'🔥', name:'On Fire',       desc:'7-day streak' },
+  { id:'streak10',        cat:'Streak',   icon:'🔥', name:'Blazing',       desc:'10-day streak' },
+  { id:'streak14',        cat:'Streak',   icon:'🏹', name:'Fortnight',     desc:'14-day streak' },
+  { id:'streak20',        cat:'Streak',   icon:'🌋', name:'Inferno',       desc:'20-day streak' },
+  { id:'streak21',        cat:'Streak',   icon:'🎯', name:'Three Weeks',   desc:'21-day streak' },
+  { id:'streak30',        cat:'Streak',   icon:'⚡', name:'Unstoppable',   desc:'30-day streak' },
+  { id:'streak40',        cat:'Streak',   icon:'💫', name:'Relentless',    desc:'40-day streak' },
+  { id:'streak45',        cat:'Streak',   icon:'💎', name:'Unbroken',      desc:'45-day streak' },
+  { id:'freeze_used',     cat:'Streak',   icon:'❄️', name:'Ice Saver',     desc:'Used a streak freeze' },
+  { id:'freeze_max',      cat:'Streak',   icon:'🧊', name:'Full Freezer',  desc:'Held 3 freezes at once' },
+  // DAYS (10)
+  { id:'day1',            cat:'Days',     icon:'🌅', name:'Day One',       desc:'Day 1 cleared' },
+  { id:'day5',            cat:'Days',     icon:'🌄', name:'First Five',    desc:'5 days cleared' },
+  { id:'day10',           cat:'Days',     icon:'📅', name:'First Ten',     desc:'10 days cleared' },
+  { id:'day15',           cat:'Days',     icon:'📆', name:'Fifteen',       desc:'15 days cleared' },
+  { id:'day20',           cat:'Days',     icon:'🗓️', name:'Double Ten',    desc:'20 days cleared' },
+  { id:'day25',           cat:'Days',     icon:'🗓️', name:'Quarter',       desc:'25 days cleared' },
+  { id:'day30',           cat:'Days',     icon:'🗓️', name:'Thirty Strong', desc:'30 days cleared' },
+  { id:'day35',           cat:'Days',     icon:'🗓️', name:'Last Lap',      desc:'35 days cleared' },
+  { id:'day40',           cat:'Days',     icon:'🏁', name:'Final Stretch', desc:'40 days cleared' },
+  { id:'day41',           cat:'Days',     icon:'🏆', name:'The Summit',    desc:'All 41 active days cleared' },
+  // FOCUS (10)
+  { id:'focus1',          cat:'Focus',    icon:'⏱️', name:'First Spark',   desc:'1 focus session' },
+  { id:'focus5',          cat:'Focus',    icon:'⏳', name:'Deep Diver',    desc:'5 focus sessions' },
+  { id:'focus10',         cat:'Focus',    icon:'🧘', name:'Focused Ten',   desc:'10 focus sessions' },
+  { id:'focus15',         cat:'Focus',    icon:'🔥', name:'Deep Work',     desc:'15 focus sessions' },
+  { id:'focus20',         cat:'Focus',    icon:'🏛️', name:'Mind Palace',   desc:'20 focus sessions' },
+  { id:'focus30',         cat:'Focus',    icon:'🧙', name:'Zen Master',    desc:'30 focus sessions' },
+  { id:'focus50',         cat:'Focus',    icon:'🧙‍♂️', name:'Focus Legend',  desc:'50 focus sessions' },
+  { id:'focus60min',      cat:'Focus',    icon:'⏰', name:'One Hour',      desc:'60 focus minutes total' },
+  { id:'focus300min',     cat:'Focus',    icon:'🕰️', name:'Five Hours',    desc:'300 focus minutes total' },
+  { id:'focus600min',     cat:'Focus',    icon:'⌛', name:'Ten Hours',     desc:'600 focus minutes total' },
+  // TIME (8)
+  { id:'t_before6am',     cat:'Time',     icon:'🌃', name:'Dawn Patrol',   desc:'Complete a quest before 6 AM' },
+  { id:'t_dawn',          cat:'Time',     icon:'🌅', name:'Sunrise',       desc:'Complete a quest 6–7 AM' },
+  { id:'t_morning',       cat:'Time',     icon:'☀️', name:'Morning Mind',  desc:'Complete a quest 7–9 AM' },
+  { id:'t_noon',          cat:'Time',     icon:'🌞', name:'Noon Study',    desc:'Complete a quest 11 AM – 1 PM' },
+  { id:'t_afternoon',     cat:'Time',     icon:'🌤️', name:'Afternoon',     desc:'Complete a quest 2–5 PM' },
+  { id:'t_evening',       cat:'Time',     icon:'🌆', name:'Evening Grind', desc:'Complete a quest 6–9 PM' },
+  { id:'t_night',         cat:'Time',     icon:'🌙', name:'Night Rider',   desc:'Complete a quest 9–11 PM' },
+  { id:'t_midnight',      cat:'Time',     icon:'🦉', name:'Midnight Scholar', desc:'Complete a quest after 11 PM' },
+  // WEEKDAYS (8)
+  { id:'d_sun',           cat:'Days',     icon:'☀️', name:'Sunday',        desc:'Complete a quest on Sunday' },
+  { id:'d_mon',           cat:'Days',     icon:'🌙', name:'Monday',        desc:'Complete a quest on Monday' },
+  { id:'d_tue',           cat:'Days',     icon:'🔥', name:'Tuesday',       desc:'Complete a quest on Tuesday' },
+  { id:'d_wed',           cat:'Days',     icon:'☿️', name:'Wednesday',     desc:'Complete a quest on Wednesday' },
+  { id:'d_thu',           cat:'Days',     icon:'⚡', name:'Thursday',      desc:'Complete a quest on Thursday' },
+  { id:'d_fri',           cat:'Days',     icon:'🌟', name:'Friday',        desc:'Complete a quest on Friday' },
+  { id:'d_sat',           cat:'Days',     icon:'🎉', name:'Saturday',      desc:'Complete a quest on Saturday' },
+  { id:'weekend',         cat:'Days',     icon:'🏋️', name:'Weekend Warrior', desc:'Both Saturday and Sunday' },
+  // LEVELS (8)
+  { id:'level2',          cat:'Levels',   icon:'🥈', name:'Learner',       desc:'Reach level 2' },
+  { id:'level3',          cat:'Levels',   icon:'🥉', name:'Achiever',      desc:'Reach level 3' },
+  { id:'level4',          cat:'Levels',   icon:'⭐', name:'Scholar',       desc:'Reach level 4' },
+  { id:'level5',          cat:'Levels',   icon:'🎓', name:'Expert',        desc:'Reach level 5' },
+  { id:'level6',          cat:'Levels',   icon:'🌟', name:'Master',        desc:'Reach level 6' },
+  { id:'level7',          cat:'Levels',   icon:'🏆', name:'Champion',      desc:'Reach level 7' },
+  { id:'level8',          cat:'Levels',   icon:'💎', name:'Legend',        desc:'Reach level 8' },
+  { id:'level9',          cat:'Levels',   icon:'👑', name:'Conqueror',     desc:'Reach level 9 (max)' },
+  // LANTERN (5)
+  { id:'lantern1',        cat:'Lantern',  icon:'🏮', name:'First Light',   desc:'Claim your first lantern' },
+  { id:'lantern7',        cat:'Lantern',  icon:'🏮', name:'Week of Light', desc:'Claim 7 daily lanterns' },
+  { id:'lantern14',       cat:'Lantern',  icon:'🏮', name:'Fortnight Light', desc:'Claim 14 daily lanterns' },
+  { id:'lantern30',       cat:'Lantern',  icon:'🎆', name:'Star Collector', desc:'Claim 30 daily lanterns' },
+  { id:'lantern45',       cat:'Lantern',  icon:'🎆', name:'Lightbringer',  desc:'Claim 45 daily lanterns' },
+  // COMBOS (5)
+  { id:'combo1',          cat:'Combos',   icon:'⚡', name:'Combo Starter', desc:'First combo earned' },
+  { id:'combo5',          cat:'Combos',   icon:'🔗', name:'Chain',         desc:'5 combos earned' },
+  { id:'combo10',         cat:'Combos',   icon:'🎯', name:'Combo Builder', desc:'10 combos earned' },
+  { id:'combo20',         cat:'Combos',   icon:'💥', name:'Combo Master',  desc:'20 combos earned' },
+  { id:'combo50',         cat:'Combos',   icon:'🚀', name:'Combo Legend',  desc:'50 combos earned' },
+  // SPECIAL (18)
+  { id:'first_quest',     cat:'Special',  icon:'🎯', name:'First Quest',   desc:'Tick your first quest' },
+  { id:'first_focus',     cat:'Special',  icon:'🔥', name:'First Focus',   desc:'Complete your first focus session' },
+  { id:'story_done',      cat:'Special',  icon:'📖', name:'Lorekeeper',    desc:'Finish the story intro' },
+  { id:'reset_once',      cat:'Special',  icon:'♻️', name:'Fresh Start',   desc:'Reset your progress once' },
+  { id:'exported',        cat:'Special',  icon:'📤', name:'Exporter',      desc:'Export your progress' },
+  { id:'imported',        cat:'Special',  icon:'📥', name:'Importer',      desc:'Import progress from backup' },
+  { id:'buffer_view',     cat:'Special',  icon:'☕', name:'Rest Wisely',   desc:'Open a buffer day' },
+  { id:'luma_10',         cat:'Special',  icon:'✨', name:'Luma’s Friend',  desc:'Tap Luma 10 times' },
+  { id:'perfect_day',     cat:'Special',  icon:'💯', name:'Perfect Day',   desc:'Both quests + focus + lantern in one day' },
+  { id:'full_week',       cat:'Special',  icon:'📆', name:'Full Week',     desc:'Tick a quest on all 7 weekdays' },
+  { id:'chapter_hold',    cat:'Special',  icon:'✋', name:'Commitment',    desc:'Hold to complete a chapter' },
+  { id:'quest_hold',      cat:'Special',  icon:'👊', name:'Firm Hand',     desc:'Hold to complete a quest' },
+  { id:'first_day',       cat:'Special',  icon:'✨', name:'Day Clearer',   desc:'Clear your first full day' },
+  { id:'first_realm',     cat:'Special',  icon:'🏕️', name:'Realm Opener',  desc:'Clear your first realm' },
+  { id:'realm_3',         cat:'Special',  icon:'🌲', name:'Three Realms',  desc:'Clear 3 realms' },
+  { id:'realm_5',         cat:'Special',  icon:'❄️', name:'Five Realms',   desc:'Clear 5 realms' },
+  { id:'realm_7',         cat:'Special',  icon:'🏔️', name:'Seven Realms',  desc:'Clear all 7 realms' },
+  { id:'wukong',          cat:'Special',  icon:'🐒', name:'Wukong',        desc:'Complete the whole climb' }
 ];
