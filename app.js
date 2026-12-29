@@ -1,17 +1,25 @@
-import { auth, db, googleProvider } from './firebase-config.js';
-import { signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-import { doc, getDoc, getDocFromCache, setDoc, collection, getDocs, query, orderBy, limit, updateDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+// Sprint45 · Open-source edition · Made by Wukong
+// No Firebase, no auth, no backend. Everything is in localStorage.
 import { subjects, days, weeks, phases, rules, faqs, levels, badgesData } from './data.js';
 import { STORY, LORE, QUOTES, TAPS, STREAK_LINES, scene } from './story.js';
 
-const ADMIN = 'wukong227472@gmail.com';
-const VAPID = 'BOJ6j0aJ-qouK7w94Tv3pRo3NE3nFHnFvgVbHdJdCr4Q3JwkRoqwXvPahFUJ_YT7xuTSFFV45GI9cqwJktGByc8';
-const TABS = ['journey', 'chapters', 'stats', 'board', 'guide'];
+const VERSION = '1.1.0';
+const TABS = ['journey', 'chapters', 'stats', 'guide'];
 const THEMES = ['dusk', 'light', 'cyber', 'nord', 'amoled'];
+const KEY = 'sprint45_v110';
+const KEY_START = 'sprint45_startDate';
+const KEY_END   = 'sprint45_endDate';
 
-// 🚀 DATE LOCK SYSTEM (25 DEC 2026 to 7 FEB 2027)
-const START_DATE = new Date('2026-12-25T00:00:00').getTime();
-const END_DATE = new Date('2027-02-07T23:59:59').getTime();
+/* ---------- date lock (user can change in settings) ---------- */
+function isoDate(ts) { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function readPlanDates() {
+  const s = localStorage.getItem(KEY_START);
+  const e = localStorage.getItem(KEY_END);
+  const start = s ? new Date(s + 'T00:00:00').getTime() : new Date().setHours(0,0,0,0);
+  const end = e ? new Date(e + 'T23:59:59').getTime() : start + 45 * 864e5 - 1;
+  return { start, end };
+}
+let { start: START_DATE, end: END_DATE } = readPlanDates();
 
 function getActiveDay() {
   const now = Date.now();
@@ -23,9 +31,15 @@ let ACTIVE_DAY = getActiveDay();
 const peekDay = () => ACTIVE_DAY > 0 && ACTIVE_DAY < 45 ? ACTIVE_DAY + 1 : 0;
 const dateOf = n => new Date(START_DATE + (n - 1) * 864e5).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 
+function applyNewDates(startStr, endStr) {
+  if (startStr) localStorage.setItem(KEY_START, startStr);
+  if (endStr) localStorage.setItem(KEY_END, endStr);
+  const d = readPlanDates(); START_DATE = d.start; END_DATE = d.end;
+  ACTIVE_DAY = getActiveDay(); lastDay = ACTIVE_DAY;
+}
+
 const isBuf = d => !d.q1 && !d.q2;
 const countDays = days.filter(d => !isBuf(d)).length;
-
 const TARGET = "Read the chapters and do the NCERT questions.";
 
 const STREAK_MILESTONES = [2, 3, 5, 7, 10, 14, 21, 30, 45];
@@ -52,9 +66,6 @@ const REALMS = [
 ];
 const CHEERS = ['Brilliant!', 'Locked in!', 'Nice one!', 'Unstoppable!', 'Clean work!', 'Boom!', 'You’re glowing!'];
 
-const RELICS = [...badgesData,
-  ...REALMS.map((r, i) => ({ id: 'realm' + i, icon: r[0], name: r[1] + ' Keeper', desc: 'Clear every day in ' + r[1] }))];
-
 /* ---------- helpers ---------- */
 const $ = s => document.querySelector(s);
 const view = $('#view'), sheet = $('#sheet'), scrim = $('#scrim');
@@ -76,10 +87,32 @@ function timeOfDay() {
 function applyTimeOfDay() { document.body.dataset.time = timeOfDay(); }
 
 /* ---------- state ---------- */
-let user = null, tab = 'journey', sel = 0, canSave = false, timer;
+let tab = 'journey', sel = 0;
 let chFilter = 'all', chQuery = '';
-const fresh = () => ({ chapters: {}, days: {}, q: {}, streak: 0, lastActive: null, streakFreeze: 2, badges: [], intro: false, lantern: null, bonus: 0, focus: 0, lanternCount: 0, earlyBird: false, nightOwl: false, satDone: false, sunDone: false, comboCount: 0, lastQAt: 0, lastQKey: '' });
+let lastDay = ACTIVE_DAY;
+const fresh = () => ({
+  chapters: {}, days: {}, q: {},
+  streak: 0, lastActive: null, streakFreeze: 2,
+  badges: [], intro: false, lantern: null,
+  bonus: 0, focus: 0, focusCount: 0, lastFocusDate: null,
+  lanternCount: 0, comboCount: 0, lastComboAt: 0, lastComboKey: '',
+  freezesUsed: 0,
+  timeSeen: {}, weekdaySeen: {},
+  lumaTaps: 0, bufferViewed: false,
+  resetCount: 0, exported: false, imported: false,
+  seenRealm: 0
+});
 let P = fresh();
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) { const d = JSON.parse(raw); P = { ...fresh(), ...d }; }
+  } catch {}
+}
+function saveState() {
+  try { localStorage.setItem(KEY, JSON.stringify(P)); } catch {}
+}
 
 const isDone = n => !!P.days['day' + n];
 const dn = () => days.filter(d => isDone(d.n)).length;
@@ -92,56 +125,45 @@ const chN = () => allCh.filter(c => P.chapters[c]).length;
 const lvl = c => Math.min(c / 10 | 0, 8);
 const realmOf = n => Math.max(0, weeks.findIndex(w => n >= w.from && n <= w.to));
 const realmDone = i => days.filter(d => d.n >= weeks[i].from && d.n <= weeks[i].to && !isBuf(d)).every(d => isDone(d.n));
+const realmsDoneCount = () => weeks.filter((_, i) => realmDone(i)).length;
 const quests = d => [['q1', 'Slot 1', d.q1], ['q2', 'Slot 2', d.q2]].filter(x => x[2]);
 const qOn = (n, k) => isDone(n) && P.q[n + k] === undefined ? true : !!P.q[n + k];
 const xp = () => dn() * 100 + Object.values(P.q).filter(Boolean).length * 10 + (P.bonus || 0);
 
-const name = () => esc((user?.displayName || 'Explorer').split(' ')[0]);
 const snap = () => ({ L: lvl(chN()), d: dn(), d45: isDone(45), F: realmOf(Math.min(front(), 45)), R: weeks.map((_, i) => realmDone(i)) });
 const gap = () => P.lastActive ? Math.round((new Date(new Date().toDateString()) - new Date(P.lastActive)) / 864e5) : 99;
 const streakNow = () => P.streak && (gap() <= 1 || gap() - 1 <= P.streakFreeze) ? P.streak : 0;
 const hazy = () => !!P.lastActive && gap() >= 2;
-const raw = () => (user?.displayName || 'Explorer').split(' ')[0];
+const raw = () => 'Explorer';
 
-/* ---------- relics ---------- */
-const relicOK = id => {
+/* ---------- time bucket for time-of-day relics ---------- */
+function timeBucket(h) {
+  if (h < 6) return 't_before6am';
+  if (h < 7) return 't_dawn';
+  if (h < 9) return 't_morning';
+  if (h >= 11 && h < 13) return 't_noon';
+  if (h >= 14 && h < 17) return 't_afternoon';
+  if (h >= 18 && h < 21) return 't_evening';
+  if (h >= 21 && h < 23) return 't_night';
+  return 't_midnight';
+}
+function weekdayKey() { return ['d_sun','d_mon','d_tue','d_wed','d_thu','d_fri','d_sat'][new Date().getDay()]; }
+
+/* ---------- relics (100) ---------- */
+function relicOK(id) {
   if (id === 'first') return chN() >= 1;
-  if (id === 'math_master') return subjects.Maths.every(c => P.chapters[c]);
-  if (id === 'sci_master') return subjects.Science.every(c => P.chapters[c]);
-  if (id === 'streak_7') return P.streak >= 7;
-  if (id === 'streak_30') return P.streak >= 30;
-  if (id === 'finish_45') return dn() === countDays;
-  if (id === 'streak_2') return P.streak >= 2;
-  if (id === 'streak_5') return P.streak >= 5;
-  if (id === 'streak_10') return P.streak >= 10;
-  if (id === 'streak_20') return P.streak >= 20;
-  if (id === 'streak_3') return P.streak >= 3;
-  if (id === 'streak_14') return P.streak >= 14;
-  if (id === 'streak_21') return P.streak >= 21;
-  if (id === 'streak_45') return P.streak >= 45;
-  if (id === 'focus1') return (P.focus || 0) >= 25;
-  if (id === 'focus5') return (P.focus || 0) >= 125;
-  if (id === 'focus10') return (P.focus || 0) >= 250;
-  if (id === 'focus15') return (P.focus || 0) >= 375;
-  if (id === 'focus20') return (P.focus || 0) >= 500;
-  if (id === 'focus30') return (P.focus || 0) >= 750;
-  if (id === 'sst_master') return subjects["Social Science"].every(c => P.chapters[c]);
-  if (id === 'eng_master') return [...subjects["English: First Flight"], ...subjects["English: Footprints Without Feet"]].every(c => P.chapters[c]);
-  if (id === 'math_half') return subjects.Maths.filter(c => P.chapters[c]).length >= 7;
-  if (id === 'sci_half') return subjects.Science.filter(c => P.chapters[c]).length >= 7;
-  if (id === 'lantern_7') return (P.lanternCount || 0) >= 7;
-  if (id === 'lantern_30') return (P.lanternCount || 0) >= 30;
+  if (id === 'ch10') return chN() >= 10;
   if (id === 'ch20') return chN() >= 20;
+  if (id === 'ch30') return chN() >= 30;
   if (id === 'ch40') return chN() >= 40;
+  if (id === 'ch50') return chN() >= 50;
   if (id === 'ch60') return chN() >= 60;
-  if (id === 'day10') return dn() >= 10;
-  if (id === 'day20') return dn() >= 20;
-  if (id === 'day30') return dn() >= 30;
-  if (id === 'day40') return dn() >= 40;
-  if (id === 'early_bird') return !!P.earlyBird;
-  if (id === 'night_owl') return !!P.nightOwl;
-  if (id === 'weekend_warrior') return !!(P.satDone && P.sunDone);
-  if (id === 'level_5') return lvl(chN()) >= 4;
+  if (id === 'ch70') return chN() >= 70;
+  if (id === 'ch80') return chN() >= 80;
+  if (id === 'math_complete') return subjects.Maths.every(c => P.chapters[c]);
+  if (id === 'sci_complete') return subjects.Science.every(c => P.chapters[c]);
+  if (id === 'sst_complete') return subjects["Social Science"].every(c => P.chapters[c]);
+  if (id === 'english_complete') return [...subjects["English: First Flight"], ...subjects["English: Footprints Without Feet"]].every(c => P.chapters[c]);
   if (id === 'all_subjects') return [
     subjects.Maths.some(c => P.chapters[c]),
     subjects.Science.some(c => P.chapters[c]),
@@ -149,9 +171,88 @@ const relicOK = id => {
     subjects["English: First Flight"].some(c => P.chapters[c]),
     subjects["English: Footprints Without Feet"].some(c => P.chapters[c])
   ].every(Boolean);
-  if (id.startsWith('realm')) return realmDone(+id.slice(5));
+  if (id.startsWith('realm')) {
+    if (id === 'all_realms') return realmsDoneCount() === 7;
+    return realmDone(+id.slice(5));
+  }
+  if (id === 'streak1') return P.streak >= 1;
+  if (id === 'streak2') return P.streak >= 2;
+  if (id === 'streak3') return P.streak >= 3;
+  if (id === 'streak5') return P.streak >= 5;
+  if (id === 'streak7') return P.streak >= 7;
+  if (id === 'streak10') return P.streak >= 10;
+  if (id === 'streak14') return P.streak >= 14;
+  if (id === 'streak20') return P.streak >= 20;
+  if (id === 'streak21') return P.streak >= 21;
+  if (id === 'streak30') return P.streak >= 30;
+  if (id === 'streak40') return P.streak >= 40;
+  if (id === 'streak45') return P.streak >= 45;
+  if (id === 'freeze_used') return (P.freezesUsed || 0) >= 1;
+  if (id === 'freeze_max') return P.streakFreeze >= 3;
+  if (id === 'day1') return dn() >= 1;
+  if (id === 'day5') return dn() >= 5;
+  if (id === 'day10') return dn() >= 10;
+  if (id === 'day15') return dn() >= 15;
+  if (id === 'day20') return dn() >= 20;
+  if (id === 'day25') return dn() >= 25;
+  if (id === 'day30') return dn() >= 30;
+  if (id === 'day35') return dn() >= 35;
+  if (id === 'day40') return dn() >= 40;
+  if (id === 'day41') return dn() >= countDays;
+  if (id === 'focus1') return (P.focusCount || 0) >= 1;
+  if (id === 'focus5') return (P.focusCount || 0) >= 5;
+  if (id === 'focus10') return (P.focusCount || 0) >= 10;
+  if (id === 'focus15') return (P.focusCount || 0) >= 15;
+  if (id === 'focus20') return (P.focusCount || 0) >= 20;
+  if (id === 'focus30') return (P.focusCount || 0) >= 30;
+  if (id === 'focus50') return (P.focusCount || 0) >= 50;
+  if (id === 'focus60min') return (P.focus || 0) >= 60;
+  if (id === 'focus300min') return (P.focus || 0) >= 300;
+  if (id === 'focus600min') return (P.focus || 0) >= 600;
+  if (id.startsWith('t_')) return !!P.timeSeen[id];
+  if (id.startsWith('d_')) return !!P.weekdaySeen[id];
+  if (id === 'weekend') return !!(P.weekdaySeen.d_sat && P.weekdaySeen.d_sun);
+  if (id === 'level2') return lvl(chN()) >= 1;
+  if (id === 'level3') return lvl(chN()) >= 2;
+  if (id === 'level4') return lvl(chN()) >= 3;
+  if (id === 'level5') return lvl(chN()) >= 4;
+  if (id === 'level6') return lvl(chN()) >= 5;
+  if (id === 'level7') return lvl(chN()) >= 6;
+  if (id === 'level8') return lvl(chN()) >= 7;
+  if (id === 'level9') return lvl(chN()) >= 8;
+  if (id === 'lantern1') return (P.lanternCount || 0) >= 1;
+  if (id === 'lantern7') return (P.lanternCount || 0) >= 7;
+  if (id === 'lantern14') return (P.lanternCount || 0) >= 14;
+  if (id === 'lantern30') return (P.lanternCount || 0) >= 30;
+  if (id === 'lantern45') return (P.lanternCount || 0) >= 45;
+  if (id === 'combo1') return (P.comboCount || 0) >= 1;
+  if (id === 'combo5') return (P.comboCount || 0) >= 5;
+  if (id === 'combo10') return (P.comboCount || 0) >= 10;
+  if (id === 'combo20') return (P.comboCount || 0) >= 20;
+  if (id === 'combo50') return (P.comboCount || 0) >= 50;
+  if (id === 'first_quest') return Object.values(P.q).some(Boolean);
+  if (id === 'first_focus') return (P.focusCount || 0) >= 1;
+  if (id === 'story_done') return !!P.intro;
+  if (id === 'reset_once') return (P.resetCount || 0) >= 1;
+  if (id === 'exported') return !!P.exported;
+  if (id === 'imported') return !!P.imported;
+  if (id === 'buffer_view') return !!P.bufferViewed;
+  if (id === 'luma_10') return (P.lumaTaps || 0) >= 10;
+  if (id === 'perfect_day') {
+    const t = new Date().toDateString();
+    return ACTIVE_DAY > 0 && isDone(ACTIVE_DAY) && P.lastFocusDate === t && P.lantern === t;
+  }
+  if (id === 'full_week') return ['d_sun','d_mon','d_tue','d_wed','d_thu','d_fri','d_sat'].every(k => P.weekdaySeen[k]);
+  if (id === 'chapter_hold') return !!P._chapterHeld;
+  if (id === 'quest_hold') return !!P._questHeld;
+  if (id === 'first_day') return dn() >= 1;
+  if (id === 'first_realm') return realmsDoneCount() >= 1;
+  if (id === 'realm_3') return realmsDoneCount() >= 3;
+  if (id === 'realm_5') return realmsDoneCount() >= 5;
+  if (id === 'realm_7') return realmsDoneCount() >= 7;
+  if (id === 'wukong') return chN() >= 80 && dn() >= countDays;
   return false;
-};
+}
 
 /* ---------- joy ---------- */
 let AC;
@@ -172,6 +273,7 @@ const sfx = {
   off: () => tone(300, 0, .1, .05),
   win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * .08, .28))
 };
+sfx.alarm = () => { [0, 160, 320].forEach(t => tone(880, t / 1000, .22, .09)); };
 const vib = p => navigator.vibrate?.(p);
 const boom = big => window.confetti?.({ particleCount: big ? 200 : 80, spread: big ? 110 : 70, startVelocity: 38, origin: { y: .7 }, colors: ['#ffc971', '#5be3c1', '#ff8fb1', '#ffffff'], disableForReducedMotion: true, zIndex: 100 });
 function fx(el, txt) {
@@ -219,27 +321,28 @@ function nextM() {
   const o = mq.shift(), m = $('#modal');
   if (!o) { m.hidden = true; mOpen = false; return; }
   mOpen = true; m.hidden = false;
-  m.innerHTML = `<div class="mbox" role="dialog" aria-modal="true">${o.scene != null ? `<figure class="sc-wrap">${scene(o.scene, 'm')}</figure>` : `<div class="burst">${o.icon || ''}</div>`}<h2>${o.title}</h2><p class="muted" id="mt">${o.type ? '' : o.text || ''}</p>${o.html || ''}<div class="row"><button class="go" id="mok">${o.btn || 'Continue'}</button>${o.share ? '<button class="go wa" id="msh">Share on WhatsApp</button>' : ''}${o.cancel ? '<button class="ic" id="mno">Cancel</button>' : ''}</div></div>`;
+  m.innerHTML = `<div class="mbox" role="dialog" aria-modal="true">${o.scene != null ? `<figure class="sc-wrap">${scene(o.scene, 'm')}</figure>` : `<div class="burst">${o.icon || ''}</div>`}<h2>${o.title}</h2><p class="muted" id="mt">${o.type ? '' : o.text || ''}</p>${o.html || ''}<div class="row"><button class="go" id="mok">${o.btn || 'Continue'}</button>${o.cancel ? '<button class="ic" id="mno">Cancel</button>' : ''}</div></div>`;
   if (o.type) typeIn($('#mt'), o.text);
   o.init?.(); sfx.on();
   $('#mok').onclick = () => { o.ok?.(); nextM(); };
-  if (o.share) $('#msh').onclick = wa;
   if (o.cancel) $('#mno').onclick = nextM;
 }
-const intro = () => STORY.forEach(([icon, title, text, sc], k) => modal({ icon, scene: sc, title, text: text.replace('{n}', raw()), type: 1, btn: k < STORY.length - 1 ? 'Next' : 'Begin the ascent', ok: k === STORY.length - 1 ? () => { P.intro = true; save(); } : null }));
+function intro() {
+  STORY.forEach(([icon, title, text, sc], k) => modal({
+    icon, scene: sc, title,
+    text: text.replace('{n}', raw()),
+    type: 1,
+    btn: k < STORY.length - 1 ? 'Next' : 'Begin the climb',
+    ok: k === STORY.length - 1 ? () => { P.intro = true; saveState(); after(snap()); } : null
+  }));
+}
 
 /* ---------- streak ---------- */
 function celebrateStreak() {
   for (let i = 0; i < 4; i++) setTimeout(() => boom(true), i * 350);
   sfx.win();
-  modal({
-    icon: '🔥',
-    title: `${P.streak}-day streak!`,
-    text: STREAK_MSGS[P.streak] || 'Keep the flame alive.',
-    btn: 'Keep the flame alive'
-  });
+  modal({ icon: '🔥', title: `${P.streak}-day streak!`, text: STREAK_MSGS[P.streak] || 'Keep the flame alive.', btn: 'Keep the flame alive' });
 }
-
 function touch() {
   const today = new Date().toDateString();
   if (P.lastActive === today) return;
@@ -248,14 +351,16 @@ function touch() {
   const g = P.lastActive ? Math.round((new Date(today) - new Date(P.lastActive)) / 864e5) : 0, miss = g - 1;
   if (!P.lastActive || !P.streak) P.streak = 1;
   else if (g <= 1) P.streak++;
-  else if (miss <= P.streakFreeze) { P.streakFreeze -= miss; P.streak++; toast(`❄️ ${miss} freeze${miss > 1 ? 's' : ''} used. Streak saved!`); }
+  else if (miss <= P.streakFreeze) {
+    P.streakFreeze -= miss; P.streak++; P.freezesUsed = (P.freezesUsed || 0) + miss;
+    toast(`❄️ ${miss} freeze${miss > 1 ? 's' : ''} used. Streak saved!`);
+  }
   else { P.streak = 1; toast('Fresh start. Day one of a new streak.'); }
   if (P.streak % 7 === 0) { P.streakFreeze = Math.min(3, P.streakFreeze + 1); toast('❄️ 7-day streak! Freeze earned.'); }
   P.lastActive = today; if (wasHazy) toast('🌤️ The Haze lifts. Luma’s glow is back!');
   if (P.streak > prevStreak && STREAK_MILESTONES.includes(P.streak)) celebrateStreak();
   else if (P.streak > 1) toast(`🔥 ${P.streak}-day streak!`);
 }
-
 function hud() {
   const L = lvl(chN());
   const s = streakNow();
@@ -274,34 +379,37 @@ function hud() {
   }
 }
 
-/* ---------- save ---------- */
-function save() {
-  if (!user || !canSave) return;
-  const u = user;
-  clearTimeout(timer);
-  timer = setTimeout(() => {
-    if (user !== u) return;
-    const c = chN(), d = dn();
-    setDoc(doc(db, 'users', u.uid), { progress: P, displayName: u.displayName, photoURL: u.photoURL, email: u.email, chaptersCompleted: c, daysCompleted: d }, { merge: true })
-      .catch(() => toast('Couldn’t save. Check your connection.'));
-    setDoc(doc(db, 'board', u.uid), { displayName: u.displayName, photoURL: u.photoURL, chaptersCompleted: c, daysCompleted: d }, { merge: true }).catch(() => {});
-  }, 500);
-}
-
 /* ---------- rewards ---------- */
+function enterCheck() {
+  if (!ACTIVE_DAY) return;
+  const r = realmOf(Math.min(front(), 45));
+  if (r > 0 && r > (P.seenRealm ?? 0)) { P.seenRealm = r; saveState(); modal({ scene: r, title: `Entering ${REALMS[r][1]}`, text: LORE[r][0], type: 1, btn: 'Step inside' }); }
+}
 function after(prev) {
   const cur = snap();
   const i = cur.R.findIndex((x, k) => x && !prev.R[k]);
-  if (i >= 0 && i < 6) { boom(true); sfx.win(); modal({ scene: i, title: `${REALMS[i][1]} cleared`, text: LORE[i][1], type: 1, btn: 'Onward', share: 1 }); }
+  if (i >= 0 && i < 6) { boom(true); sfx.win(); modal({ scene: i, title: `${REALMS[i][1]} cleared`, text: LORE[i][1], type: 1, btn: 'Onward' }); }
   const L = lvl(chN());
-  if (L > prev.L) { boom(true); modal({ icon: '⭐', title: `Level ${L + 1}: ${levels[L]}`, text: `${chN()} chapters collected. Luma’s flame just got bigger.`, btn: 'Keep climbing', share: 1 }); }
-  RELICS.forEach(b => { if (!P.badges.includes(b.id) && relicOK(b.id)) { P.badges.push(b.id); modal({ icon: b.icon, title: `Relic found: ${b.name}`, text: b.desc, btn: 'Nice!' }); } });
-  if (cur.d45 && !prev.d45) { fireworks(5000); modal({ scene: 6, title: 'You reached the summit', text: LORE[6][1], type: 1, btn: 'Plant the flag', share: 1 }); }
+  if (L > prev.L) { boom(true); modal({ icon: '⭐', title: `Level ${L + 1}: ${levels[L]}`, text: `${chN()} chapters collected. Luma’s flame just got bigger.`, btn: 'Keep climbing' }); }
+  const newly = [];
+  badgesData.forEach(b => { if (!P.badges.includes(b.id) && relicOK(b.id)) { P.badges.push(b.id); newly.push(b); } });
+  newly.forEach(b => modal({ icon: b.icon, title: `Relic: ${b.name}`, text: b.desc, btn: 'Nice!' }));
+  if (cur.d45 && !prev.d45) { fireworks(5000); modal({ scene: 6, title: 'You reached the summit', text: LORE[6][1], type: 1, btn: 'Plant the flag' }); }
   else enterCheck();
-  save(); hud();
+  saveState(); hud();
   if (tab === 'journey') render(); else if (tab === 'chapters') setTimeout(() => tab === 'chapters' && render(), 450);
 }
 
+/* ---------- time-of-day + weekday tracker ---------- */
+function recordTimeAndWeekday() {
+  const h = new Date().getHours();
+  P.timeSeen = P.timeSeen || {};
+  P.timeSeen[timeBucket(h)] = true;
+  P.weekdaySeen = P.weekdaySeen || {};
+  P.weekdaySeen[weekdayKey()] = true;
+}
+
+/* ---------- tick quest ---------- */
 function tickQ(n, k, el) {
   if (n > ACTIVE_DAY) return toast('Tomorrow’s quests unlock tomorrow. Use today to plan!');
   const d = days[n - 1];
@@ -315,21 +423,16 @@ function tickQ(n, k, el) {
   if (el) { el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); }
   if (on) {
     if (el) fx(el, all && !was ? '+110 XP' : '+10 XP');
-    vib(12); touch();
+    vib(12); touch(); recordTimeAndWeekday();
+    P._questHeld = true;
     const now = Date.now();
-    const qKey = n + ':' + k;
-    if (!was && P.lastQAt && now - P.lastQAt < 600000 && P.lastQKey && P.lastQKey !== qKey) {
+    const key = n + ':' + k;
+    if (!was && P.lastComboAt && now - P.lastComboAt < 600000 && P.lastComboKey && P.lastComboKey !== key) {
       P.comboCount = (P.comboCount || 0) + 1;
       P.bonus = (P.bonus || 0) + 20;
       toast('⚡ Combo! +20 bonus XP');
     }
-    P.lastQAt = now; P.lastQKey = qKey;
-    const h = new Date().getHours();
-    if (h < 7) P.earlyBird = true;
-    if (h >= 23) P.nightOwl = true;
-    const dow = new Date().getDay();
-    if (dow === 6) P.satDone = true;
-    if (dow === 0) P.sunDone = true;
+    P.lastComboAt = now; P.lastComboKey = key;
     if (all && !was) { boom(); sfx.win(); toast(`${pick(CHEERS)} Day ${n} cleared ✨`); } else sfx.on();
   } else {
     sfx.off(); toast(was ? 'Quest un-ticked. The day stays cleared (−10 XP).' : 'Quest un-ticked (−10 XP).', () => tickQ(n, k));
@@ -337,11 +440,12 @@ function tickQ(n, k, el) {
   after(prev); status();
 }
 
+/* ---------- tick chapter (also via hold) ---------- */
 function tickC(c, el) {
   el ||= [...document.querySelectorAll('[data-ch]')].find(x => x.dataset.ch === c);
   const prev = snap(), on = !P.chapters[c]; P.chapters[c] = on;
   if (el) { el.closest('.ch').classList.toggle('on', on); el.setAttribute('aria-pressed', on); }
-  if (on) { sfx.on(); vib(10); toast(`Chapter marked done (No XP). Keep climbing!`); }
+  if (on) { sfx.on(); vib(10); recordTimeAndWeekday(); P._chapterHeld = true; toast(`Chapter marked done (No XP). Keep climbing!`); }
   else { sfx.off(); toast('Chapter un-ticked.', () => tickC(c)); }
   after(prev);
 }
@@ -349,7 +453,6 @@ function tickC(c, el) {
 /* ---------- hold to complete ---------- */
 const HOLD_MS = 550;
 let hold = null;
-
 function beginHold(btn, onDone) {
   cancelHold();
   let fill = btn.querySelector('.hfill');
@@ -361,12 +464,7 @@ function beginHold(btn, onDone) {
     const p = Math.min(1, (performance.now() - t0) / HOLD_MS);
     fill.style.transform = `scaleX(${p})`;
     if (p < 1) hold.raf = requestAnimationFrame(step);
-    else {
-      btn.classList.remove('holding');
-      fill.style.transform = '';
-      hold = null;
-      onDone();
-    }
+    else { btn.classList.remove('holding'); fill.style.transform = ''; hold = null; onDone(); }
   };
   hold = { btn, raf: requestAnimationFrame(step) };
 }
@@ -419,6 +517,7 @@ function openSheet(n, scroll) {
   const qs = quests(d), when = dateOf(n);
   let body;
   if (buf) {
+    if (live) { P.bufferViewed = true; saveState(); }
     body = `<div class="bufbox">☕ Buffer Day</div>
       <p class="muted center" style="margin:8px 0 20px">${esc(d.note || 'Rest and revise.')}</p>`;
   } else {
@@ -429,11 +528,10 @@ function openSheet(n, scroll) {
     const whisper = LORE[i][2 + (n - weeks[i].from) % 6];
     body = `<p class="whisper">“${whisper}” <small>Luma</small></p>
       ${live ? '<p class="holdhint">Hold a quest for ½ sec to complete it.</p>' : ''}
-      ${questHtml}
-      ${noteHtml}
+      ${questHtml}${noteHtml}
       <div class="goal"><small>Target</small><p>${TARGET}</p></div>
       <div id="stat"></div>
-      ${live ? '<button class="ic" data-focus>⏳ 25-minute focus</button>' : ''}`;
+      ${live ? '<button class="ic" data-focus>⏳ Focus timer</button>' : ''}`;
   }
   sheet.innerHTML = `<div class="grab"></div><p class="muted">${r[0]} ${r[1]} · ${when}</p><h2>Day ${n}</h2>${body}<button class="ic" data-close>Close</button>`;
   status(); mark();
@@ -444,14 +542,14 @@ function closeSheet() { sheet.classList.remove('open'); scrim.classList.remove('
 
 /* ---------- views ---------- */
 function say() {
-  if (ACTIVE_DAY === 0) return "The mountain is sleeping. Return on December 25th, 2026 to light the first star.";
-  const f = front(), n = raw(), s = streakNow(), i = realmOf(Math.min(f, 45));
-  if (f > 45) return `You did it, ${n}. The Lantern is whole and the Haze is gone. I have never glowed this bright.`;
-  if (hazy()) return `The Haze crept in while you were away, ${n}. One quest pushes it back. Just one.`;
-  if (isDone(f) && peekDay()) return `Day ${f} is cleared, ${n}. Peek at Day ${peekDay()} tonight so tomorrow starts fast.`;
-  if (!dn() && !Object.values(P.q).some(Boolean)) return `Hi ${n}! Hold Day 1’s quests and let’s relight the very first star together.`;
+  if (ACTIVE_DAY === 0) return `The mountain is sleeping. Return on ${new Date(START_DATE).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })} to light the first star.`;
+  const f = front(), s = streakNow(), i = realmOf(Math.min(f, 45));
+  if (f > 45) return `You did it. The Lantern is whole and the Haze is gone. I have never glowed this bright.`;
+  if (hazy()) return `The Haze crept in while you were away. One quest pushes it back. Just one.`;
+  if (isDone(f) && peekDay()) return `Day ${f} is cleared. Peek at Day ${peekDay()} tonight so tomorrow starts fast.`;
+  if (!dn() && !Object.values(P.q).some(Boolean)) return `Hi! Hold Day 1’s quests and let’s relight the very first star together.`;
   if (s >= 3 && Math.random() < 0.5) return pick(STREAK_LINES).replace('{s}', s);
-  return [`Day ${f} is waiting, ${n}. ${REALMS[i][2]}`, s > 1 ? `${s} days in a row. My flame is dancing!` : `One quest at a time, ${n}. That’s how the Lantern gets relit.`, `${countDays - dn()} active days still dark. Let’s light another.`][(new Date().getDate() + f) % 3];
+  return [`Day ${f} is waiting. ${REALMS[i][2]}`, s > 1 ? `${s} days in a row. My flame is dancing!` : `One quest at a time. That’s how the Lantern gets relit.`, `${countDays - dn()} active days still dark. Let’s light another.`][(new Date().getDate() + f) % 3];
 }
 
 function vJourney() {
@@ -461,11 +559,13 @@ function vJourney() {
 
   if (ACTIVE_DAY === 0) {
     const diff = Math.ceil((START_DATE - Date.now()) / (1000 * 60 * 60 * 24));
+    const startStr = new Date(START_DATE).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
     return `<div class="lock-screen" style="display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:60vh; text-align:center;">
       <div style="font-size:6rem; margin-bottom:20px; animation: pulse 2s infinite;">🔒</div>
       <h2 style="font-size:2.5rem; margin-bottom:10px;">The Mountain is locked.</h2>
-      <p class="muted" style="font-size:1.2rem; margin-bottom:20px;">The Sprint45 journey begins on <strong>December 25th, 2026</strong>.</p>
+      <p class="muted" style="font-size:1.2rem; margin-bottom:20px;">The Sprint45 journey begins on <strong>${startStr}</strong>.</p>
       <div style="padding:12px 24px; border-radius:99px; border:1px dashed var(--acc); color:var(--acc); font-weight:800; font-size:1.2rem;">${diff <= 1 ? 'Starts tomorrow' : `Starts in ${diff} days`}</div>
+      <button class="ic" id="change-dates-cta" style="margin-top:24px">📅 Change start date</button>
     </div>`;
   }
 
@@ -514,7 +614,8 @@ function vChapters() {
   const total = chN();
   const subBtns = [['all','All'], ['Maths','Maths'], ['Science','Science'], ['Social Science','SST'], ['English: First Flight','Eng · FF'], ['English: Footprints Without Feet','Eng · FP']]
     .map(([v, l]) => `<button data-sub="${v}"${chFilter === v ? ' class="on"' : ''}>${l}</button>`).join('');
-  return `<h2>Chapter vault</h2><p class="muted">${total} of 80 collected. Tick a chapter after its NCERT practice. <br><small style="color:var(--acc)">Note: Chapters don’t give XP. XP is earned by completing Daily Quests.</small></p>
+  return `<h2>Chapter vault</h2><p class="muted">${total} of 80 collected. <b>Hold</b> a chapter for ½ sec after its NCERT practice. <br><small style="color:var(--acc)">Note: Chapters don’t give XP. XP is earned by completing Daily Quests.</small></p>
+    <p class="holdhint" style="margin:0 0 10px">✋ Hold a chapter for ½ second to tick it.</p>
     <input type="search" class="ch-search" id="ch-search" placeholder="Search chapters…" value="${esc(chQuery)}">
     <div class="ch-filters" id="ch-filters">${subBtns}</div>
     <div id="ch-body">
@@ -528,24 +629,19 @@ function vChapters() {
 function vStats() {
   const c = chN(), pct = Math.round(c / 80 * 100);
   const subs = Object.entries(subjects).map(([s, l]) => { const k = l.filter(x => P.chapters[x]).length; return `<div class="srow"><span>${s}</span><b>${k}/${l.length}</b>${bar(k, l.length)}</div>`; }).join('');
-  const bd = RELICS.map(b => `<div class="bd${P.badges.includes(b.id) ? ' on' : ''}"><i>${b.icon}</i><b>${b.name}</b><small>${b.desc}</small></div>`).join('');
+  const cats = [...new Set(badgesData.map(b => b.cat))];
+  const relicGroups = cats.map(cat => {
+    const items = badgesData.filter(b => b.cat === cat);
+    const got = items.filter(b => P.badges.includes(b.id)).length;
+    const bd = items.map(b => `<div class="bd${P.badges.includes(b.id) ? ' on' : ''}"><i>${b.icon}</i><b>${b.name}</b><small>${b.desc}</small></div>`).join('');
+    return `<h3 style="font:600 1rem var(--f2);margin:16px 0 8px">${cat} · ${got}/${items.length}</h3><div class="badges">${bd}</div>`;
+  }).join('');
   return `<h2>Your journey in numbers</h2>
   <section class="hero2"><div class="ring" style="--p:${pct}"><b>${pct}%</b><small>of the syllabus</small></div>
-    <div class="facts"><p><span>🔥</span><b>${streakNow()}</b> day streak</p><p><span>❄️</span><b>${P.streakFreeze}</b> freezes</p><p><span>⭐</span><b>${xp()}</b> XP</p><p><span>📅</span><b>${dn()}/${countDays}</b> days</p><p><span>⏳</span><b>${P.focus || 0}</b> focus min</p><p><span>🏅</span><b>${P.badges.length}/${RELICS.length}</b> relics</p></div></section>
-  <div class="sub">${subs}</div><div class="share"><button class="go wa" data-wa>💬 Share on WhatsApp</button><button class="ic" data-card>🖼️ Share card</button></div><h2>Relics</h2><div class="badges">${bd}</div>`;
-}
-
-const vBoard = () => `<h2 class="center">Summit leaders</h2><p class="muted center">Ranked by Days Completed. (Chapters don't count here).</p><div class="podium" id="pod"><div class="luma"></div></div>`;
-async function loadBoard() {
-  const set = h => { const el = $('#pod'); if (el) el.innerHTML = h; };
-  try {
-    const s = await getDocs(query(collection(db, 'board'), orderBy('daysCompleted', 'desc'), limit(3)));
-    const top = s.docs.map(d => d.data()).filter(u => u.displayName);
-    set(top.length ? [1, 0, 2].filter(i => top[i]).map(i => {
-      const u = top[i];
-      return `<div class="pod r${i + 1}">${i === 0 ? '<span class="crown">👑</span>' : ''}${u.photoURL ? `<img src="${esc(u.photoURL)}" referrerpolicy="no-referrer" alt="">` : '<div class="avl"></div>'}<b>${esc(u.displayName.split(' ')[0])}</b><small>${u.daysCompleted || 0} Days Cleared</small><div class="blk">${i + 1}</div></div>`;
-    }).join('') : '<p class="muted">No climbers yet. Finish a day and take the first spot.</p>');
-  } catch { set('<p class="muted">Couldn’t load the ranks. ' + (navigator.onLine ? 'Update your Firestore rules.' : 'Ranks need an internet connection.') + '</p>'); }
+    <div class="facts"><p><span>🔥</span><b>${streakNow()}</b> day streak</p><p><span>❄️</span><b>${P.streakFreeze}</b> freezes</p><p><span>⭐</span><b>${xp()}</b> XP</p><p><span>📅</span><b>${dn()}/${countDays}</b> days</p><p><span>⏳</span><b>${P.focus || 0}</b> focus min</p><p><span>🏅</span><b>${P.badges.length}/${badgesData.length}</b> relics</p></div></section>
+  <div class="sub">${subs}</div>
+  <h2>Relics <small style="font:600 .9rem var(--f2);color:var(--mu)">· ${P.badges.length} / ${badgesData.length}</small></h2>
+  ${relicGroups}`;
 }
 
 const vGuide = () => `<h2>The map of the mountain</h2><div class="phs">${phases.map(x => {
@@ -555,20 +651,10 @@ const vGuide = () => `<h2>The map of the mountain</h2><div class="phs">${phases.
   <h2>Rules of the climb</h2><div class="stack">${rules.map(r => { const [t, d] = r.split('|'); return `<div class="st"><b>${t}</b><p class="muted">${d}</p></div>`; }).join('')}</div>
   <h2>If the plan slips</h2><div class="stack">${faqs.map(([q, a]) => `<details class="st"><summary>${q}</summary><p class="muted">${a}</p></details>`).join('')}</div>`;
 
-const vAdmin = () => `<h2>Admin panel</h2><p class="muted">Ban or unban students.</p><div class="stack" id="al"><div class="luma"></div></div>`;
-async function loadAdmin() {
-  const el = $('#al'); if (!el) return;
-  try {
-    const s = await getDocs(collection(db, 'users'));
-    el.innerHTML = s.docs.map(d => ({ id: d.id, ...d.data() })).filter(u => u.displayName).map(u => `<div class="st row"><span><b>${esc(u.displayName)}</b><small style="display:block">${esc(u.email || '')} · ${u.chaptersCompleted || 0} chapters${u.banned ? ' · banned' : ''}</small></span><button class="ic" data-ban="${u.id}" data-b="${u.banned ? 1 : 0}">${u.banned ? 'Unban' : 'Ban'}</button></div>`).join('') || '<p class="muted">No users yet.</p>';
-  } catch { el.innerHTML = '<p class="muted">Couldn’t load users. Check your Firestore rules.</p>'; }
-}
-
-const V = { journey: vJourney, chapters: vChapters, stats: vStats, board: vBoard, guide: vGuide, admin: vAdmin };
+const V = { journey: vJourney, chapters: vChapters, stats: vStats, guide: vGuide };
 function render(anim) {
   const isLocked = (ACTIVE_DAY === 0);
-  const isAdm = tab === 'admin' && user?.email === ADMIN;
-  if (isLocked && tab !== 'journey' && !isAdm) tab = 'journey';
+  if (isLocked && tab !== 'journey') tab = 'journey';
   document.querySelectorAll('#tabs button').forEach(b => {
     b.classList.toggle('on', b.dataset.tab === tab);
     b.hidden = isLocked && b.dataset.tab !== 'journey';
@@ -604,13 +690,13 @@ function render(anim) {
       applyFilter();
     }, 0);
   }
-  if (tab === 'board') loadBoard();
-  if (tab === 'admin') loadAdmin();
   hud();
 }
 function go(t) {
-  const isAdm = t === 'admin' && user?.email === ADMIN;
-  if (ACTIVE_DAY === 0 && t !== 'journey' && !isAdm) { toast("The mountain is locked until Dec 25, 2026."); return; }
+  if (ACTIVE_DAY === 0 && t !== 'journey') {
+    const d = new Date(START_DATE).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    toast(`The mountain is locked until ${d}.`); return;
+  }
   tab = t; closeSheet();
   document.body.classList.toggle('jy', t === 'journey');
   render(true);
@@ -618,16 +704,17 @@ function go(t) {
   scrollTo(0, 0);
 }
 
-/* ---------- export / import ---------- */
+/* ---------- export / import / reset ---------- */
 function exportProgress() {
-  const data = { app: 'Sprint45', version: '1.0.2', exportedAt: new Date().toISOString(), progress: P };
+  P.exported = true; saveState();
+  const data = { app: 'Sprint45', by: 'Wukong', version: VERSION, exportedAt: new Date().toISOString(), progress: P };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `sprint45-backup-${new Date().toISOString().slice(0,10)}.json`;
-  a.click();
-  URL.revokeObjectURL(a.href);
+  a.click(); URL.revokeObjectURL(a.href);
   toast('Backup saved to your downloads!');
+  after(snap());
 }
 function importProgress(file) {
   const reader = new FileReader();
@@ -635,121 +722,166 @@ function importProgress(file) {
     try {
       const data = JSON.parse(reader.result);
       if (!data || !data.progress) throw new Error('Missing progress');
-      P = { ...fresh(), ...data.progress, chapters: data.progress.chapters || {}, days: data.progress.days || {}, q: data.progress.q || {}, badges: data.progress.badges || [] };
-      save(); go('journey'); render(); hud();
+      P = { ...fresh(), ...data.progress };
+      P.imported = true;
+      saveState(); go('journey'); render(); hud();
       toast('Progress restored from backup!');
     } catch (e) { toast('Couldn’t read that file. Use a Sprint45 backup JSON.'); }
   };
   reader.readAsText(file);
 }
+function resetProgress() {
+  modal({ icon: '♻️', title: 'Reset your progress?', text: 'This clears your days, chapters, quests, XP, streak and relics. It cannot be undone.', btn: 'Reset', cancel: 1, ok: () => {
+    const resets = (P.resetCount || 0) + 1;
+    P = fresh(); P.resetCount = resets;
+    saveState(); go('journey'); render(); hud();
+    toast('Progress reset. Fresh mountain!');
+    intro();
+  } });
+}
 
-/* ---------- PDF / push ---------- */
+/* ---------- plan dates modal ---------- */
+function openDatesModal() {
+  const sd = isoDate(START_DATE), ed = isoDate(END_DATE);
+  modal({
+    icon: '📅', title: 'Plan dates',
+    text: 'Pick when your 45-day climb starts. The end date is auto-computed (start + 44 days). Progress is kept.',
+    btn: 'Close',
+    html: `<label class="adm-field">Start date (Day 1)
+        <input type="date" id="d-start" value="${sd}">
+      </label>
+      <label class="adm-field" style="margin-top:12px">End date (Day 45)
+        <input type="date" id="d-end" value="${ed}">
+      </label>
+      <p class="muted" id="d-preview" style="font-size:.82rem;margin:10px 0 0"></p>
+      <div class="row" style="justify-content:center;margin-top:12px">
+        <button class="go" id="d-save" style="padding:10px 22px;font-size:.9rem">Save</button>
+        <button class="ic" id="d-reset">Reset to today</button>
+      </div>`,
+    init: () => {
+      const ss = $('#d-start'), ee = $('#d-end'), prev = $('#d-preview');
+      const paint = () => {
+        if (!ss.value) return;
+        const startTs = new Date(ss.value + 'T00:00:00').getTime();
+        if (!ee.value) ee.value = isoDate(startTs + 44 * 864e5);
+        const endTs = new Date(ee.value + 'T23:59:59').getTime();
+        const now = Date.now();
+        let info = '';
+        if (now < startTs) info = `Starts in ${Math.ceil((startTs - now) / 864e5)} days`;
+        else if (now > endTs) info = 'Plan complete — all days unlocked';
+        else info = `Day ${Math.floor((now - startTs) / 864e5) + 1} active today`;
+        prev.textContent = info;
+      };
+      ss.oninput = () => { ee.value = isoDate(new Date(ss.value + 'T00:00:00').getTime() + 44 * 864e5); paint(); };
+      ee.oninput = paint;
+      paint();
+      $('#d-save').onclick = () => {
+        if (!ss.value || !ee.value) return toast('Pick both dates');
+        applyNewDates(ss.value, ee.value);
+        saveState();
+        modal({ icon: '✅', title: 'Dates saved', text: `New plan: ${ss.value} → ${ee.value}`, btn: 'Great' });
+        setTimeout(() => { closeSheet(); render(true); hud(); }, 100);
+      };
+      $('#d-reset').onclick = () => {
+        const today = isoDate(Date.now());
+        const end = isoDate(Date.now() + 44 * 864e5);
+        applyNewDates(today, end);
+        saveState();
+        modal({ icon: '✅', title: 'Dates reset', text: `Plan: ${today} → ${end}`, btn: 'Great' });
+        setTimeout(() => { closeSheet(); render(true); hud(); }, 100);
+      };
+    }
+  });
+}
+
+/* ---------- PDF ---------- */
 async function pdf() {
   toast('Preparing your report…');
   if (!window.html2pdf) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'; s.onload = ok; s.onerror = no; document.head.append(s); }).catch(() => {});
   if (!window.html2pdf) return toast('Couldn’t load the PDF tool. Try again.');
   const L = lvl(chN()), el = document.createElement('div');
   el.style.cssText = 'position:fixed;left:-9999px;top:0;width:700px;padding:32px;background:#fff;color:#111;font-family:sans-serif;line-height:1.7';
-  el.innerHTML = `<h1>Sprint45 Progress Report</h1><p>Generated on ${new Date().toLocaleDateString()}</p><h2>${esc(user.displayName)}</h2><p>${esc(user.email)}</p><p>Level ${L + 1}: ${levels[L]} · ${xp()} XP</p><p>Chapters: ${chN()} / 80 · Days: ${dn()} / ${countDays} · Streak: ${streakNow()} days</p><ul>${Object.entries(subjects).map(([s, l]) => `<li><b>${s}</b>: ${l.filter(c => P.chapters[c]).length}/${l.length}</li>`).join('')}</ul>`;
+  el.innerHTML = `<h1>Sprint45 Progress Report</h1><p>by Wukong · Generated ${new Date().toLocaleDateString()}</p><p>Level ${L + 1}: ${levels[L]} · ${xp()} XP</p><p>Chapters: ${chN()} / 80 · Days: ${dn()} / ${countDays} · Streak: ${streakNow()} days</p><ul>${Object.entries(subjects).map(([s, l]) => `<li><b>${s}</b>: ${l.filter(c => P.chapters[c]).length}/${l.length}</li>`).join('')}</ul>`;
   document.body.append(el);
   await html2pdf().from(el).set({ margin: 10, filename: 'Sprint45_Report.pdf', html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4' } }).save();
   el.remove();
 }
 
-async function push(ask) {
-  try {
-    const m = await import('https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging.js');
-    if (!(await m.isSupported())) return ask && toast('Reminders aren’t supported on this browser.');
-    if (ask && (await Notification.requestPermission()) !== 'granted') return toast('Notifications are blocked in your browser settings.');
-    if (Notification.permission !== 'granted') return;
-    const ms = m.getMessaging(auth.app);
-    m.onMessage(ms, p => toast(`🔔 ${p.notification?.title || ''} ${p.notification?.body || ''}`));
-    if (ask) {
-      const token = await m.getToken(ms, { vapidKey: VAPID });
-      if (token) { await setDoc(doc(db, 'users', user.uid), { fcmToken: token }, { merge: true }); toast('Reminders are on. See you tomorrow!'); }
-    }
-  } catch { ask && toast('Couldn’t enable reminders. Check the VAPID key in app.js.'); }
-}
-
-/* ---------- focus timer (pause / resume + auto-pause on tab hide) ---------- */
+/* ---------- focus timer (presets + break + ring + auto-pause) ---------- */
 function focus() {
-  let remaining = 25 * 60 * 1000;
-  let state = 'idle';
-  let endAt = 0;
-  let interval = null;
-  let banner = null;
+  let mode = 'focus', duration = 25 * 60000, remaining = duration, state = 'idle', endAt = 0, interval = null, banner = null, sessionCount = 0;
+  const CIRC = 553;
   const fmt = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
-
   function paint() {
-    const clk = $('#clk'), btn = $('#pomo-btn'), stat = $('#pomo-stat');
+    const clk = $('#clk'), btn = $('#pomo-btn'), stat = $('#pomo-stat'), md = $('#pomo-mode'), ring = $('#pomo-ring-fg');
     if (!clk || !btn) return;
-    if (state === 'idle') { clk.textContent = fmt(remaining); btn.textContent = 'Start'; if (stat) stat.textContent = '25 minutes of deep work = +15 XP'; }
-    else if (state === 'running') { clk.textContent = fmt(Math.max(0, endAt - Date.now())); btn.textContent = 'Pause'; if (stat) stat.textContent = 'Focusing…'; }
-    else if (state === 'paused') { clk.textContent = fmt(remaining); btn.textContent = 'Resume'; if (stat) stat.textContent = 'Paused'; }
+    const total = duration, rem = state === 'running' ? Math.max(0, endAt - Date.now()) : remaining;
+    clk.textContent = fmt(rem);
+    if (ring) { ring.style.strokeDashoffset = String(CIRC * (1 - rem / total)); ring.style.stroke = mode === 'break' ? 'var(--ok)' : 'var(--acc)'; }
+    if (md) md.textContent = mode === 'break' ? 'BREAK' : 'FOCUS';
+    if (state === 'idle') btn.textContent = mode === 'break' ? 'Start break' : 'Start';
+    else if (state === 'running') btn.textContent = 'Pause';
+    else if (state === 'paused') btn.textContent = 'Resume';
+    if (stat) {
+      if (mode === 'break') stat.textContent = 'Rest your eyes. Next focus after this.';
+      else { const mins = duration / 60000; stat.textContent = `${mins} min deep work = +${Math.round(mins * 0.6)} XP`; }
+    }
+    document.querySelectorAll('#pomo-presets button').forEach(b => {
+      b.disabled = state !== 'idle' || mode === 'break';
+      b.classList.toggle('on', mode === 'focus' && state === 'idle' && +b.dataset.min === duration / 60000);
+    });
   }
   function pauseForHidden() {
     if (document.hidden && state === 'running') {
       state = 'paused'; remaining = Math.max(0, endAt - Date.now());
       clearInterval(interval); interval = null; paint();
-      if (!banner) {
-        banner = document.createElement('div'); banner.className = 'focus-banner';
-        banner.textContent = '⏸ Focus paused — come back to resume';
-        document.body.append(banner);
-      }
+      if (!banner) { banner = document.createElement('div'); banner.className = 'focus-banner'; banner.textContent = '⏸ Paused — come back to resume'; document.body.append(banner); }
     }
   }
   function removeBanner() { if (banner) { banner.remove(); banner = null; } }
-
+  function complete() {
+    clearInterval(interval); interval = null; removeBanner(); state = 'idle';
+    if (mode === 'focus') {
+      const mins = duration / 60000, xpGain = Math.round(mins * 0.6);
+      const prevSnap = snap();
+      P.bonus = (P.bonus || 0) + xpGain; P.focus = (P.focus || 0) + mins; P.focusCount = (P.focusCount || 0) + 1;
+      P.lastFocusDate = new Date().toDateString();
+      sessionCount++;
+      touch(); recordTimeAndWeekday(); sfx.win(); sfx.alarm(); vib([100, 60, 100, 60, 100]);
+      if (sessionCount % 4 === 0) boom(true);
+      const longBreak = sessionCount % 4 === 0;
+      mode = 'break'; duration = (longBreak ? 15 : 5) * 60000; remaining = duration;
+      paint();
+      toast(`🔥 Focus complete! +${xpGain} XP · +${mins} min. ${longBreak ? '15' : '5'}-min break next.`);
+      after(prevSnap);
+    } else {
+      sfx.chime(); toast('Break over. Ready for another round?');
+      mode = 'focus'; duration = 25 * 60000; remaining = duration; paint();
+    }
+  }
   function tickFn() {
     if (state !== 'running') return;
     const left = endAt - Date.now();
-    if (left <= 0) {
-      clearInterval(interval); interval = null; removeBanner();
-      document.removeEventListener('visibilitychange', pauseForHidden);
-      state = 'done';
-      const prevSnap = snap();
-      P.bonus = (P.bonus || 0) + 15; P.focus = (P.focus || 0) + 25;
-      touch(); boom(true); sfx.win();
-      $('#modal').innerHTML = `<div class="mbox" role="dialog" aria-modal="true">
-        <div class="burst">🔥</div>
-        <h2>Focus complete</h2>
-        <p class="muted">25 minutes of deep work. +15 XP. Luma is proud of you.</p>
-        <div class="row"><button class="go" id="mok">Nice!</button></div>
-      </div>`;
-      $('#mok').onclick = () => {
-        $('#modal').hidden = true; mOpen = false;
-        after(prevSnap);
-        if (mq.length) nextM();
-      };
-      return;
-    }
+    if (left <= 0) { complete(); return; }
     paint();
   }
-
   modal({
-    icon: '⏳',
-    title: 'Lantern focus',
-    text: '25 quiet minutes. Keep this window open while you focus.',
-    html: `<div class="clock" id="clk">25:00</div>
-      <p class="muted" id="pomo-stat" style="font-size:.82rem;margin:-4px 0 8px">25 minutes of deep work = +15 XP</p>
+    icon: '⏳', title: 'Lantern focus', text: 'Pick a length, then start. Pause/resume any time.',
+    html: `<div class="pomo-ring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle class="pomo-ring-bg" cx="100" cy="100" r="88"/><circle class="pomo-ring-fg" id="pomo-ring-fg" cx="100" cy="100" r="88"/></svg><div class="pomo-center"><div class="pomo-mode" id="pomo-mode">FOCUS</div><div class="pomo-time" id="clk">25:00</div></div></div>
+      <div class="pomo-presets" id="pomo-presets"><button data-min="15">15</button><button data-min="25" class="on">25</button><button data-min="45">45</button><button data-min="60">60</button></div>
+      <p class="muted" id="pomo-stat" style="font-size:.82rem;margin:0 0 10px">25 min deep work = +15 XP</p>
       <div class="row"><button class="go" id="pomo-btn" style="padding:10px 26px;font-size:.95rem">Start</button></div>`,
     btn: 'Close',
     init: () => {
       paint();
       document.addEventListener('visibilitychange', pauseForHidden);
+      document.querySelectorAll('#pomo-presets button').forEach(b => {
+        b.onclick = () => { if (state !== 'idle' || mode === 'break') return; duration = +b.dataset.min * 60000; remaining = duration; paint(); sfx.tap(); };
+      });
       $('#pomo-btn').onclick = () => {
-        if (state === 'idle') {
-          state = 'running'; endAt = Date.now() + remaining; sfx.on();
-          clearInterval(interval); interval = setInterval(tickFn, 250);
-          if (banner) removeBanner();
-        } else if (state === 'running') {
-          state = 'paused'; remaining = Math.max(0, endAt - Date.now());
-          clearInterval(interval); interval = null; sfx.tap();
-        } else if (state === 'paused') {
-          state = 'running'; endAt = Date.now() + remaining; sfx.on();
-          interval = setInterval(tickFn, 250);
-          removeBanner();
-        }
+        if (state === 'idle') { state = 'running'; endAt = Date.now() + remaining; sfx.on(); clearInterval(interval); interval = setInterval(tickFn, 250); removeBanner(); }
+        else if (state === 'running') { state = 'paused'; remaining = Math.max(0, endAt - Date.now()); clearInterval(interval); interval = null; sfx.tap(); }
+        else if (state === 'paused') { state = 'running'; endAt = Date.now() + remaining; sfx.on(); interval = setInterval(tickFn, 250); removeBanner(); }
         paint();
       };
     },
@@ -761,29 +893,35 @@ function focus() {
 view.addEventListener('click', e => {
   const c = s => e.target.closest(s); let b;
   if (b = c('[data-sel]')) { sfx.tap(); vib(8); openSheet(+b.dataset.sel, b.hasAttribute('data-scroll')); }
-  else if (b = c('[data-ch]')) tickC(b.dataset.ch, b);
-  else if (b = c('[data-ban]')) updateDoc(doc(db, 'users', b.dataset.ban), { banned: b.dataset.b !== '1' }).then(() => { toast('User updated.'); loadAdmin(); }).catch(() => toast('Couldn’t update this user.'));
   else if (b = c('[data-lantern]')) lantern(b);
-  else if (b = c('[data-wa]')) wa();
-  else if (b = c('[data-card]')) shareCard();
+  else if (b = c('#change-dates-cta')) openDatesModal();
   else if (c('#luma')) {
     sfx.on(); vib(10); const bub = $('.bubble'), l = $('#luma');
     if (bub) typeIn(bub, pick(TAPS));
     spark(l);
     l.classList.add('wiggle'); l.onanimationend = () => l.classList.remove('wiggle');
+    P.lumaTaps = (P.lumaTaps || 0) + 1; saveState();
+    if (P.lumaTaps >= 10 && !P.badges.includes('luma_10')) after(snap());
   }
 });
 
+// hold for quests
 sheet.addEventListener('pointerdown', e => {
   if (e.button !== 0 && e.pointerType === 'mouse') return;
   const q = e.target.closest('[data-q]');
-  if (q && !q.classList.contains('lockq')) {
-    beginHold(q, () => tickQ(sel, q.dataset.q, q));
-  }
+  if (q && !q.classList.contains('lockq')) beginHold(q, () => tickQ(sel, q.dataset.q, q));
 });
-sheet.addEventListener('pointerup', cancelHold);
-sheet.addEventListener('pointerleave', cancelHold);
-sheet.addEventListener('pointercancel', cancelHold);
+// hold for chapters
+view.addEventListener('pointerdown', e => {
+  if (e.button !== 0 && e.pointerType === 'mouse') return;
+  const ch = e.target.closest('[data-ch]');
+  if (ch) beginHold(ch, () => tickC(ch.dataset.ch, ch));
+});
+[sheet, view].forEach(el => {
+  el.addEventListener('pointerup', cancelHold);
+  el.addEventListener('pointerleave', cancelHold);
+  el.addEventListener('pointercancel', cancelHold);
+});
 document.addEventListener('pointerup', cancelHold);
 document.addEventListener('pointercancel', cancelHold);
 
@@ -797,8 +935,8 @@ sheet.addEventListener('click', e => {
 scrim.onclick = closeSheet;
 $('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) { sfx.tap(); go(b.dataset.tab); } };
 addEventListener('keydown', e => {
-  if (!user || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-  const i = '12345'.indexOf(e.key); if (e.key.length === 1 && i >= 0) go(TABS[i]);
+  if (e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  const i = '1234'.indexOf(e.key); if (e.key.length === 1 && i >= 0) go(TABS[i]);
 });
 
 function setTheme(t) {
@@ -819,17 +957,15 @@ $('#snd').checked = store.get('snd') !== '0';
 $('#snd').onchange = e => { store.set('snd', e.target.checked ? '1' : '0'); sfx.on(); };
 $('#av').onclick = e => { e.stopPropagation(); $('#menu').hidden = !$('#menu').hidden; };
 document.addEventListener('click', e => { if (!e.target.closest('#menu')) $('#menu').hidden = true; });
-$('#notif').onclick = () => push(true);
+$('#dates-btn').onclick = () => { $('#menu').hidden = true; openDatesModal(); };
 $('#exp').onclick = () => { $('#menu').hidden = true; exportProgress(); };
 $('#imp-file').onchange = e => { const f = e.target.files[0]; if (f) { importProgress(f); e.target.value = ''; } $('#menu').hidden = true; };
 $('#pdf').onclick = pdf;
-$('#adm').onclick = () => { $('#menu').hidden = true; go('admin'); };
-$('#out').onclick = () => { $('#menu').hidden = true; signOut(auth); };
-$('#google-btn').onclick = () => signInWithPopup(auth, googleProvider).catch(e => toast(e.code === 'auth/popup-closed-by-user' ? 'Sign-in cancelled.' : 'Sign-in failed. Please try again.'));
+$('#rst').onclick = () => { $('#menu').hidden = true; resetProgress(); };
 
-/* ---------- offline, install, share, lantern, Luma companion ---------- */
+/* ---------- offline, install ---------- */
 const net = () => { $('#net').hidden = navigator.onLine; };
-addEventListener('online', () => { net(); toast('Back online. Syncing your progress…'); });
+addEventListener('online', () => { net(); toast('Back online.'); });
 addEventListener('offline', net); net();
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 let deferred;
@@ -837,31 +973,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e;
 addEventListener('appinstalled', () => { $('#inst').hidden = true; boom(true); toast('Installed! Open Sprint45 from your home screen.'); });
 $('#inst').onclick = () => { $('#menu').hidden = true; deferred?.prompt(); };
 
-const shareTxt = () => { const L = lvl(chN()); return `🏔️ My Sprint45 climb\nLevel ${L + 1}: ${levels[L]} · ⭐ ${xp()} XP\n📅 ${dn()}/${countDays} days · 📚 ${chN()}/80 chapters · 🔥 ${streakNow()}-day streak\nI’m climbing to 95%+ in Class 10. Join me 👇\n${location.origin}${location.pathname}`; };
-const wa = () => window.open('https://wa.me/?text=' + encodeURIComponent(shareTxt()), '_blank', 'noopener');
-$('#shw').onclick = () => { $('#menu').hidden = true; wa(); };
-
-async function shareCard() {
-  await document.fonts?.ready;
-  const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const g = c.getContext('2d');
-  const bg = g.createLinearGradient(0, 0, 0, 1350); bg.addColorStop(0, '#0b1020'); bg.addColorStop(.62, '#2a1f5c'); bg.addColorStop(1, '#6a4a9a');
-  g.fillStyle = bg; g.fillRect(0, 0, 1080, 1350);
-  g.fillStyle = '#fff'; for (let k = 0; k < 80; k++) { g.globalAlpha = .25 + k % 5 / 8; g.fillRect(k * 197 % 1080, k * 89 % 760, 3, 3); } g.globalAlpha = 1;
-  g.fillStyle = '#150f31'; g.beginPath(); g.moveTo(0, 1350); g.lineTo(0, 1030); g.lineTo(250, 790); g.lineTo(420, 960); g.lineTo(650, 700); g.lineTo(870, 950); g.lineTo(1080, 840); g.lineTo(1080, 1350); g.fill();
-  const p = chN() / 80, L = lvl(chN());
-  g.textAlign = 'center'; g.fillStyle = '#f1f0ff'; g.font = '92px "Young Serif",Georgia,serif'; g.fillText('Sprint45', 540, 170);
-  g.fillStyle = '#a9aed9'; g.font = '40px Outfit,sans-serif'; g.fillText(raw() + '’s climb', 540, 240);
-  g.lineWidth = 36; g.lineCap = 'round'; g.strokeStyle = '#ffffff24'; g.beginPath(); g.arc(540, 520, 190, 0, 7); g.stroke();
-  g.strokeStyle = '#5be3c1'; g.beginPath(); g.arc(540, 520, 190, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(p, .001)); g.stroke();
-  g.fillStyle = '#f1f0ff'; g.font = '120px "Young Serif",Georgia,serif'; g.fillText(Math.round(p * 100) + '%', 540, 555);
-  g.fillStyle = '#ffc971'; g.font = '800 54px Outfit,sans-serif'; g.fillText(`Level ${L + 1}: ${levels[L]}`, 540, 830);
-  g.fillStyle = '#f1f0ff'; g.font = '44px Outfit,sans-serif'; g.fillText(`🔥 ${streakNow()}-day streak  ·  ⭐ ${xp()} XP`, 540, 910); g.fillText(`📅 ${dn()}/${countDays} days  ·  📚 ${chN()}/80 chapters`, 540, 980);
-  g.fillStyle = '#a9aed9'; g.font = '36px Outfit,sans-serif'; g.fillText('Join me on the climb to 95%+', 540, 1230); g.fillText(location.host, 540, 1285);
-  const b = await new Promise(r => c.toBlob(r, 'image/png')), f = new File([b], 'sprint45.png', { type: 'image/png' });
-  if (navigator.canShare?.({ files: [f] })) return navigator.share({ files: [f], text: shareTxt() }).catch(() => {});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'sprint45-progress.png'; a.click(); toast('Card saved. Post it anywhere!');
-}
-
+/* ---------- lantern ---------- */
 function lantern(el) {
   const t = new Date().toDateString(); if (P.lantern === t) return;
   P.lantern = t;
@@ -869,18 +981,20 @@ function lantern(el) {
   const r = Math.random(); let msg;
   if (r > .93 && P.streakFreeze < 3) { P.streakFreeze++; msg = 'a Streak Freeze ❄️'; }
   else { const x = r > .75 ? 20 + (Math.random() * 11 | 0) : 5 + (Math.random() * 11 | 0); P.bonus = (P.bonus || 0) + x; msg = `${x} bonus XP ⭐`; }
+  recordTimeAndWeekday();
   boom(); sfx.win(); vib([20, 40, 20]); spark(el);
   modal({ icon: '🏮', title: 'Daily lantern', text: `Luma found ${msg} for you. Come back tomorrow for another!`, btn: 'Thanks, Luma!' });
-  save(); hud(); render();
+  after(snap());
 }
 
+/* ---------- Luma idle companion ---------- */
 let idleT, palT;
 function pal(text) {
   const p = $('#pal'); p.hidden = false; p.classList.remove('out'); typeIn(p.querySelector('p'), text); sfx.chime();
   clearTimeout(palT); palT = setTimeout(() => { p.classList.add('out'); palT = setTimeout(() => { p.hidden = true; }, 400); }, 7500);
 }
 function idle() {
-  if (user && tab === 'journey' && !mOpen && !document.hidden && (wide() || !sel)) pal(pick(QUOTES));
+  if (tab === 'journey' && !mOpen && !document.hidden && (wide() || !sel)) pal(pick(QUOTES));
   idleT = setTimeout(idle, 20000);
 }
 const kick = () => { clearTimeout(idleT); idleT = setTimeout(idle, 12000); };
@@ -888,18 +1002,12 @@ const kick = () => { clearTimeout(idleT); idleT = setTimeout(idle, 12000); };
 $('#pal').onclick = () => { $('#pal').hidden = true; };
 kick();
 
-/* ---------- new day, realm entry, reset ---------- */
-function enterCheck() {
-  if (!ACTIVE_DAY) return;
-  const r = realmOf(Math.min(front(), 45));
-  if (r > 0 && r > (P.seen ?? 0)) { P.seen = r; save(); modal({ scene: r, title: `Entering ${REALMS[r][1]}`, text: LORE[r][0], type: 1, btn: 'Step inside' }); }
-}
-let lastDay = ACTIVE_DAY;
+/* ---------- day tick ---------- */
 function dayTick() {
   applyTimeOfDay();
   const a = getActiveDay(); if (a === lastDay) return;
   const was = lastDay; lastDay = ACTIVE_DAY = a;
-  if (!user || a < was) return;
+  if (a < was) return;
   if (was === 0) { boom(true); sfx.win(); toast('☀️ The mountain is open. Day 1 awaits!'); go('journey'); return; }
   toast(`☀️ Day ${a} is open. Tomorrow’s plan is ready too.`);
   render(); if (sel) openSheet(sel);
@@ -908,12 +1016,7 @@ function dayTick() {
 setInterval(dayTick, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) dayTick(); });
 
-$('#rst').onclick = () => { $('#menu').hidden = true; modal({ icon: '♻️', title: 'Reset your progress?', text: 'This clears your days, chapters, quests, XP, streak and relics. It cannot be undone.', btn: 'Reset', cancel: 1, ok: () => {
-  Object.assign(P, fresh());
-  save(); go('journey'); toast('Progress reset. Fresh mountain!'); intro();
-} }); };
-
-/* ---------- auth ---------- */
+/* ---------- boot ---------- */
 let splashed = 0;
 const hideSplash = () => {
   if (splashed++) return;
@@ -921,36 +1024,13 @@ const hideSplash = () => {
   setTimeout(() => { s.style.opacity = 0; setTimeout(() => s.remove(), 800); }, 4500);
 };
 
-onAuthStateChanged(auth, async u => {
-  user = u; canSave = false; sel = 0; P = fresh(); mq.length = 0; closeSheet();
-  $('#login').hidden = !!u; $('#app').hidden = !u; hideSplash();
-  if (!u) { document.body.classList.remove('hz', 'so'); return; }
+function boot() {
+  loadState();
   applyTimeOfDay();
-
-  const adm = u.email === ADMIN;
-  $('#adm').hidden = !adm; $('#rst').hidden = false;
-
-  $('#av').innerHTML = u.photoURL ? `<img src="${esc(u.photoURL)}" referrerpolicy="no-referrer" alt="">` : esc((u.displayName || 'S')[0]);
-  $('#mn').textContent = u.displayName || 'Explorer'; $('#me').textContent = u.email || '';
-
-  const ref = doc(db, 'users', u.uid); let s;
-  try { s = await Promise.race([getDoc(ref), new Promise((_, no) => setTimeout(no, 4500))]); }
-  catch { try { s = await getDocFromCache(ref); } catch {} }
-  if (user !== u) return;
-
-  if (!s) toast(navigator.onLine ? 'Couldn’t load your progress. Check your connection.' : 'You’re offline and this device has no saved progress yet.');
-  else {
-    if (s.exists()) {
-      const d = s.data(), p = d.progress || {};
-      if (d.banned) { await signOut(auth); modal({ icon: '🚫', title: 'Account paused', text: 'The admin has paused this account. Contact them to get back on the mountain.' }); return; }
-      P = { ...fresh(), ...p, chapters: p.chapters || {}, days: p.days || {}, q: p.q || {}, badges: p.badges || [], streakFreeze: p.streakFreeze ?? 2 };
-    }
-    canSave = true;
-  }
-  if (user !== u) return;
+  hideSplash();
+  $('#app').hidden = false;
   go('journey');
-  if (location.hash === '#admin' && adm) go('admin');
   if (!P.intro) intro(); else enterCheck();
-  if ('Notification' in window && Notification.permission === 'granted') push(false);
-  save();
-});
+  hud();
+}
+setTimeout(boot, 0);
