@@ -1,11 +1,12 @@
 <!DOCTYPE html>
+<!-- Sprint45 · Made by Wukong · Open source, use freely -->
 <html lang="en" data-theme="dusk">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b1020">
-<title>Terms &amp; Conditions · Sprint45</title>
-<meta name="description" content="The rules for using Sprint45: account, fair use, content, availability and liability.">
+<meta name="author" content="Wukong">
+<title>Terms · Sprint45 by Wukong</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏔️</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,99 +14,85 @@
 <link rel="stylesheet" href="style.css">
 <style>
   .phead{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 12px;background:linear-gradient(var(--bg) 65%,#0000);backdrop-filter:blur(10px)}
-  .plogo{font:400 1.5rem var(--f1);color:var(--ink);text-decoration:none}
-  .plogo span{color:var(--acc)}
+  .plogo{font:400 1.5rem var(--f1);color:var(--ink);text-decoration:none}.plogo span{color:var(--acc)}
   .pback{font-weight:700;font-size:.86rem;color:var(--acc);text-decoration:none;padding:8px 14px;border:1px solid var(--acc);border-radius:99px;white-space:nowrap}
   .doc-page{max-width:680px;margin:0 auto;padding:8px 20px 20px}
   .doc-page h1{font:400 2.2rem/1.12 var(--f1);margin:22px 0 4px}
   .doc-page .updated{color:var(--mut);font-size:.85rem;margin-bottom:8px}
   .doc-page h2{font:400 1.5rem/1.2 var(--f1);margin:30px 0 8px;color:var(--acc)}
-  .doc-page h3{font:600 1rem var(--f2);margin:18px 0 4px;color:var(--ink)}
-  .doc-page p,.doc-page li{font-size:.95rem}
-  .doc-page ul{padding-left:20px}
-  .doc-page li{margin-bottom:6px}
+  .doc-page p,.doc-page li{font-size:.95rem}.doc-page ul{padding-left:20px}.doc-page li{margin-bottom:6px}
   .doc-page strong{color:var(--ink)}
-  .doc-page a{color:var(--acc)}
   .pfoot{display:flex;flex-direction:column;align-items:center;gap:10px;padding:26px 16px 36px;border-top:1px solid var(--line);margin-top:40px;text-align:center;font-size:.85rem;color:var(--mut)}
   .pfoot nav{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
   .pfoot a{color:var(--acc);text-decoration:none;font-weight:600}
 </style>
-<script>
-  try {
-    const t = localStorage.getItem('theme');
-    if (['dusk','light','cyber','nord','amoled'].includes(t)) document.documentElement.dataset.theme = t;
-    if (localStorage.getItem('rm') === '1') document.documentElement.classList.add('rm');
-  } catch (e) {}
-</script>
+<script>try{const t=localStorage.getItem('theme');if(['dusk','light','cyber','nord','amoled'].includes(t))document.documentElement.dataset.theme=t;if(localStorage.getItem('rm')==='1')document.documentElement.classList.add('rm');}catch(e){}</script>
 </head>
 <body>
 <div class="sky" aria-hidden="true"><i></i></div>
 <header class="phead">
   <a class="plogo" href="./">Sprint<span>45</span></a>
-  <a class="pback" href="./">← Back to journey</a>
+  <a class="pback" href="./">← Back to the climb</a>
 </header>
 <main class="doc-page">
-  <h1>Terms &amp; Conditions</h1>
-  <p class="updated">Version 1.0.2 · December 2026</p>
+  <h1>Terms</h1>
+  <p class="updated">Made by Wukong · Version 1.1.0</p>
 
   <h2>1. Agreement</h2>
-  <p>By using Sprint45 you agree to these terms. If you don’t agree, please don’t use the app.</p>
+  <p>By using Sprint45 you accept these terms. If you don’t, close the tab — nothing you’ve done is stored anywhere except this browser, so walking away costs nothing.</p>
 
   <h2>2. What Sprint45 is</h2>
-  <p>A free study-planning tool for CBSE Class 10 that breaks the syllabus into 45 days of daily quests. It is provided for self-study. The plan is a suggestion based on the CBSE Class 10 syllabus at the time of writing; always check the latest syllabus and sample paper issued by CBSE or your school. Sprint45 is <strong>not</strong> affiliated with, endorsed by or connected to CBSE, NCERT or any school or coaching institute.</p>
+  <p>A free, offline study planner for CBSE Class 10 that breaks the syllabus into 45 days of daily quests. It is provided for self-study. The plan is a suggestion based on the CBSE Class 10 syllabus at the time of writing — always check the latest syllabus and sample paper from CBSE or your school. Sprint45 is <strong>not</strong> affiliated with, endorsed by, or connected to CBSE, NCERT, or any school or coaching institute.</p>
 
   <h2>3. No guarantee of marks</h2>
   <p>Sprint45 does not promise any particular score in your board exams. Your result depends on your own work, understanding and revision.</p>
 
-  <h2>4. Your account</h2>
+  <h2>4. Local data</h2>
+  <p>All your progress is stored in <code>localStorage</code> in the browser you use. This means:</p>
   <ul>
-    <li>You sign in with Google. Keep access to that account secure.</li>
-    <li>Use one account for your own progress. You are responsible for anything done from your account.</li>
-    <li>The admin may pause (ban) an account for breaking these terms.</li>
+    <li>If you clear your browser data, your progress is gone.</li>
+    <li>If you open the site in a different browser or device, it starts fresh unless you use Export/Import.</li>
+    <li>There is no recovery from “server backup” — there is no server.</li>
   </ul>
+  <p>Use <strong>Export progress</strong> regularly if you care about keeping your streak. Wukong cannot recover what your browser deletes.</p>
 
   <h2>5. Fair use</h2>
-  <p>Please don’t:</p>
+  <p>Because this is local-only, “cheating” is meaningless — everything you tick is yours alone. But please:</p>
   <ul>
-    <li>automate ticking with scripts or bots;</li>
-    <li>fake or manipulate the leaderboard;</li>
-    <li>try to read or change another student’s data, or access the admin panel without authorisation;</li>
-    <li>copy the plan, story, design or code and pass it off as your own product.</li>
+    <li>Don’t redistribute Sprint45 as your own product. It is open source; credit Wukong.</li>
+    <li>Don’t modify the story, Luma, or the plan to mislead other students.</li>
+    <li>If you fork it, keep the credits and the terms intact.</li>
   </ul>
-  <p>If you do, the admin may reset or ban the account.</p>
 
-  <h2>6. Your content</h2>
-  <p>Your progress belongs to you. You can export it as a JSON file from the settings menu and import it on another device. Export files are stored only on your device and are not uploaded to us.</p>
+  <h2>6. Open source</h2>
+  <p>The plan, story, Luma, the seven realms, the 100 relics, the design and the code are Wukong’s work. Use it for your own study freely. Commercial redistribution requires written permission from the author.</p>
 
-  <h2>7. Our content</h2>
-  <p>The plan, story, Luma, the seven realms, the design and the code are Sprint45’s work. Use it for your own study freely; commercial redistribution needs written permission.</p>
+  <h2>7. Third-party services</h2>
+  <p>Sprint45 loads fonts from Google Fonts and libraries from jsDelivr and cdnjs. Their terms apply to those assets. Sprint45 itself does not send data to any of them.</p>
 
-  <h2>8. Third-party services</h2>
-  <p>Sprint45 uses Google Sign-In, Firebase and Vercel, and loads fonts and libraries from Google Fonts, jsDelivr and cdnjs. Their own terms and privacy policies also apply.</p>
-
-  <h2>9. Availability and the day lock</h2>
+  <h2>8. Availability</h2>
   <ul>
     <li>The app is free, provided “as is”, with no uptime guarantee.</li>
-    <li>The daily lock uses your device’s date. Changing your device clock only changes what you see — and may cause odd behaviour; the plan dates are fixed (25 December 2026 to 7 February 2027).</li>
-    <li>If you are offline, progress saves on your device and syncs when you reconnect.</li>
+    <li>Because everything is local, the app works even if the server is down — as long as the service worker has cached the files.</li>
+    <li>The day lock uses your device’s clock. Changing your device date changes what you see; the plan itself is 45 days long.</li>
   </ul>
 
-  <h2>10. Limitation of liability</h2>
-  <p>To the extent permitted by law, Sprint45 and its creator are not liable for lost data, missed study days, exam results, or any indirect damage arising from using the app.</p>
+  <h2>9. Limitation of liability</h2>
+  <p>To the extent permitted by law, Sprint45 and Wukong are not liable for lost data, missed study days, exam results, or any indirect damage arising from using the app.</p>
 
-  <h2>11. Changes</h2>
-  <p>We may update these terms; the version number at the top will change. Continuing to use the app means you accept the updated terms.</p>
+  <h2>10. Changes</h2>
+  <p>These terms may change; the version number at the top will update. Continuing to use Sprint45 means you accept the new terms.</p>
 
-  <h2>12. Governing law and contact</h2>
-  <p>These terms are governed by the laws of India. Questions: <a href="mailto:wukong227472@gmail.com">wukong227472@gmail.com</a>.</p>
+  <h2>11. Governing law</h2>
+  <p>These terms are governed by the laws of India.</p>
 </main>
 <footer class="pfoot">
   <nav>
-    <a href="about.html">About Us</a>
-    <a href="privacy.html">Privacy Policy</a>
-    <a href="terms.html">Terms &amp; Conditions</a>
+    <a href="about.html">About</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="terms.html">Terms</a>
   </nav>
-  <p>Made by Wukong · Version 1.0.2</p>
+  <p>Made by Wukong · Version 1.1.0</p>
 </footer>
 </body>
 </html>
