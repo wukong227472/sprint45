@@ -279,3 +279,14 @@ body[data-time=evening] .sky{background:linear-gradient(var(--bg),var(--s2) 55%,
 
 /* reduced motion */
 html.rm *,html.rm *::before,html.rm *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+/* ===== v1.1.0 open-source edition ===== */
+.chk{position:relative;overflow:hidden}
+.chk .hfill{position:absolute;inset:0;background:linear-gradient(90deg,var(--acc),var(--ok));opacity:.28;transform-origin:left center;transform:scaleX(0);pointer-events:none;border-radius:inherit;z-index:0}
+.chk > *{position:relative;z-index:1}
+.chk.holding{border-color:var(--acc)}
+.chk.holding .tick{border-color:var(--acc)}
+
+.adm-field{display:grid;gap:6px;font-size:.85rem;font-weight:600;color:var(--ink);margin-bottom:4px}
+.adm-field input[type=date]{width:100%;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);color:var(--ink);font:inherit;color-scheme:dark}
+[data-theme=light] .adm-field input[type=date]{color-scheme:light}
+.adm-field input[type=date]:focus{outline:none;border-color:var(--acc)}
