@@ -1,11 +1,12 @@
 <!DOCTYPE html>
+<!-- Sprint45 · Made by Wukong · Zero data collection, zero backend -->
 <html lang="en" data-theme="dusk">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b1020">
-<title>Privacy Policy · Sprint45</title>
-<meta name="description" content="What data Sprint45 collects, why it needs it, who can see it, and how to delete it.">
+<meta name="author" content="Wukong">
+<title>Privacy · Sprint45 by Wukong</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏔️</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,111 +14,89 @@
 <link rel="stylesheet" href="style.css">
 <style>
   .phead{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 12px;background:linear-gradient(var(--bg) 65%,#0000);backdrop-filter:blur(10px)}
-  .plogo{font:400 1.5rem var(--f1);color:var(--ink);text-decoration:none}
-  .plogo span{color:var(--acc)}
+  .plogo{font:400 1.5rem var(--f1);color:var(--ink);text-decoration:none}.plogo span{color:var(--acc)}
   .pback{font-weight:700;font-size:.86rem;color:var(--acc);text-decoration:none;padding:8px 14px;border:1px solid var(--acc);border-radius:99px;white-space:nowrap}
   .doc-page{max-width:680px;margin:0 auto;padding:8px 20px 20px}
   .doc-page h1{font:400 2.2rem/1.12 var(--f1);margin:22px 0 4px}
   .doc-page .updated{color:var(--mut);font-size:.85rem;margin-bottom:8px}
   .doc-page h2{font:400 1.5rem/1.2 var(--f1);margin:30px 0 8px;color:var(--acc)}
-  .doc-page h3{font:600 1rem var(--f2);margin:18px 0 4px;color:var(--ink)}
-  .doc-page p,.doc-page li{font-size:.95rem}
-  .doc-page ul{padding-left:20px}
-  .doc-page li{margin-bottom:6px}
+  .doc-page p,.doc-page li{font-size:.95rem}.doc-page ul{padding-left:20px}.doc-page li{margin-bottom:6px}
   .doc-page strong{color:var(--ink)}
-  .doc-page a{color:var(--acc)}
   .pfoot{display:flex;flex-direction:column;align-items:center;gap:10px;padding:26px 16px 36px;border-top:1px solid var(--line);margin-top:40px;text-align:center;font-size:.85rem;color:var(--mut)}
   .pfoot nav{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
   .pfoot a{color:var(--acc);text-decoration:none;font-weight:600}
 </style>
-<script>
-  try {
-    const t = localStorage.getItem('theme');
-    if (['dusk','light','cyber','nord','amoled'].includes(t)) document.documentElement.dataset.theme = t;
-    if (localStorage.getItem('rm') === '1') document.documentElement.classList.add('rm');
-  } catch (e) {}
-</script>
+<script>try{const t=localStorage.getItem('theme');if(['dusk','light','cyber','nord','amoled'].includes(t))document.documentElement.dataset.theme=t;if(localStorage.getItem('rm')==='1')document.documentElement.classList.add('rm');}catch(e){}</script>
 </head>
 <body>
 <div class="sky" aria-hidden="true"><i></i></div>
 <header class="phead">
   <a class="plogo" href="./">Sprint<span>45</span></a>
-  <a class="pback" href="./">← Back to journey</a>
+  <a class="pback" href="./">← Back to the climb</a>
 </header>
 <main class="doc-page">
-  <h1>Privacy Policy</h1>
-  <p class="updated">Version 1.0.2 · December 2026</p>
+  <h1>Privacy</h1>
+  <p class="updated">Made by Wukong · Version 1.1.0</p>
 
-  <p><strong>Short version:</strong> we collect only what is needed to run your study plan. We don’t sell it, we don’t show ads, and we don’t track you around other websites.</p>
+  <p><strong>Short version:</strong> Sprint45 collects <b>nothing</b>. There is no account, no server, no analytics. Everything stays on your device.</p>
 
-  <h2>1. Who we are</h2>
-  <p>Sprint45 (the “app”) is a personal project run by Wukong. For anything about your data, write to <a href="mailto:wukong227472@gmail.com">wukong227472@gmail.com</a>.</p>
-
-  <h2>2. What we collect</h2>
-  <h3>Account details</h3>
-  <p>When you sign in with Google through Firebase Authentication, we receive your name, email address and profile picture. We use them to identify your account and to show your first name and photo on the leaderboard.</p>
-
-  <h3>Study progress</h3>
-  <p>Stored in Google Cloud Firestore against your account: which days are cleared, which quests are ticked, which chapters are marked done in the Chapter Vault, your streak count, streak freezes, focus minutes, bonus XP, combo count and the date you last claimed the daily lantern. This is what powers your level, XP, relics and streak.</p>
-
-  <h3>Leaderboard</h3>
-  <p>Your first name, profile photo, number of days completed and number of chapters completed are readable by other signed-in students. Your quest details, tick states and email are not part of the leaderboard.</p>
-
-  <h3>Reminders (optional)</h3>
-  <p>If you tap “Enable daily reminders”, your browser gives us a push token, which we store on your user document and use to send reminders through Firebase Cloud Messaging. You can turn notifications off in your browser at any time.</p>
-
-  <h3>Local backups</h3>
-  <p>If you use “Export progress”, a JSON file is saved to your device by your browser. That file is entirely under your control — it is not uploaded to us. If you use “Import progress”, the app reads that file locally and writes the contained progress to your account.</p>
-
-  <h2>3. What we do not collect</h2>
+  <h2>1. No data collected</h2>
   <ul>
-    <li>No phone number, contacts or precise location.</li>
-    <li>No payment details — Sprint45 is free.</li>
-    <li>No advertising identifiers and no third-party ad networks.</li>
-    <li>No chapter notes — the Chapter Vault only stores a tick (done / not done) per chapter.</li>
+    <li>No account. No login. No email. No password.</li>
+    <li>No personal information of any kind.</li>
+    <li>No telemetry. No analytics. No tracking pixels. No cookies beyond <code>localStorage</code>.</li>
+    <li>No leaderboard. No sharing. No third parties reading your progress.</li>
   </ul>
 
-  <h2>4. Where your data lives</h2>
+  <h2>2. What is stored on your device</h2>
+  <p>To remember your progress between visits, Sprint45 keeps a single JSON object in your browser’s <code>localStorage</code> under the key <code>sprint45_v110</code>. It contains:</p>
   <ul>
-    <li>Google Firebase (Authentication + Cloud Firestore), protected by Firestore security rules.</li>
-    <li>A copy on your own device (IndexedDB / localStorage) so the app works offline and syncs later.</li>
-    <li>The site is hosted on Vercel, which keeps ordinary access logs (IP, time, page) as any web host does.</li>
-    <li>Fonts and libraries are loaded from Google Fonts, jsDelivr and cdnjs; those servers see your IP when they deliver the files.</li>
+    <li>Ticked quests, ticked chapters, cleared days.</li>
+    <li>Streak count, freeze count, focus minutes, lantern claims, combo counts, relic IDs.</li>
+    <li>Your chosen start date and end date.</li>
+    <li>UI preferences — theme name, sound on/off, reduced-motion toggle.</li>
+  </ul>
+  <p>This data never leaves your browser. Opening the site in a different browser or clearing site data starts fresh.</p>
+
+  <h2>3. Export / import</h2>
+  <p>Use <strong>Export progress</strong> to download a JSON backup to your own device. Use <strong>Import progress</strong> to restore from that file — for example on another laptop or phone. Both actions stay local. Nothing is uploaded anywhere.</p>
+
+  <h2>4. Third-party services</h2>
+  <p>Sprint45 is a static site. When you open it, the following third-party servers see your IP (as any website does):</p>
+  <ul>
+    <li>The host serving the static files (e.g. Vercel, GitHub Pages, or your own server).</li>
+    <li>Google Fonts — for the <code>Outfit</code> and <code>Young Serif</code> typefaces.</li>
+    <li>jsDelivr — for the <code>canvas-confetti</code> animation library.</li>
+    <li>cdnjs — for the <code>html2pdf</code> library (only loaded when you tap “Download PDF report”).</li>
+  </ul>
+  <p>None of these receive your progress data. They only serve code and fonts.</p>
+
+  <h2>5. Offline use</h2>
+  <p>Sprint45 registers a service worker so the site keeps working without an internet connection. Files are cached by your browser. Your progress never touches the network.</p>
+
+  <h2>6. Deleting your data</h2>
+  <ul>
+    <li>Tap <strong>Reset my progress</strong> in the menu to wipe the app’s stored JSON.</li>
+    <li>Or clear this site’s data in your browser settings — same effect.</li>
+    <li>Because nothing is on a server, there is nothing to “delete” on our side. There is no “our side”.</li>
   </ul>
 
-  <h2>5. Who can see what</h2>
-  <ul>
-    <li><strong>Only you:</strong> quest tick states, chapter ticks and your daily progress.</li>
-    <li><strong>Other signed-in students:</strong> leaderboard fields only (first name, photo, day count, chapter count).</li>
-    <li><strong>The admin (project owner):</strong> account summary — name, email, counts and banned flag — for running the leaderboard and handling abuse. Banned accounts cannot write.</li>
-  </ul>
+  <h2>7. Children</h2>
+  <p>Sprint45 is built for Class 10 students. Since it collects no data, it is safe for any age. A parent or teacher can clear the browser’s site data at any time.</p>
 
-  <h2>6. How long we keep it, and how to delete it</h2>
-  <ul>
-    <li>Progress stays while your account exists.</li>
-    <li><strong>Reset my progress</strong> (in the menu) clears days, chapters, quests, XP, streak and relics on your account. It cannot be undone.</li>
-    <li>To delete the whole account and its data, email <a href="mailto:wukong227472@gmail.com">wukong227472@gmail.com</a> from the same Google account. We delete it within 7 days.</li>
-  </ul>
+  <h2>8. Changes</h2>
+  <p>If this page changes, the version number at the top updates. Since the app is open source, you can inspect exactly what the code does.</p>
 
-  <h2>7. Security</h2>
-  <p>Sign-in is handled by Google, and data is protected by Firebase security rules that restrict each user’s document to that user (and the admin). No system is perfectly secure — please don’t include sensitive personal information in your account email or display name.</p>
-
-  <h2>8. Students</h2>
-  <p>Sprint45 is used by school students. It collects no more than what is described above. A parent or guardian can email us to have a student’s data deleted.</p>
-
-  <h2>9. Changes</h2>
-  <p>If this policy changes we will update this page and the version number above.</p>
-
-  <h2>10. Contact</h2>
-  <p><a href="mailto:wukong227472@gmail.com">wukong227472@gmail.com</a></p>
+  <h2>9. Contact</h2>
+  <p>There is no contact email. <strong>Sprint45</strong> is a personal project by <strong>Wukong</strong>. If you have the source code, open an issue; if you don’t, you’re already holding all the privacy that matters — your own data on your own device.</p>
 </main>
 <footer class="pfoot">
   <nav>
-    <a href="about.html">About Us</a>
-    <a href="privacy.html">Privacy Policy</a>
-    <a href="terms.html">Terms &amp; Conditions</a>
+    <a href="about.html">About</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="terms.html">Terms</a>
   </nav>
-  <p>Made by Wukong · Version 1.0.2</p>
+  <p>Made by Wukong · Version 1.1.0</p>
 </footer>
 </body>
 </html>
